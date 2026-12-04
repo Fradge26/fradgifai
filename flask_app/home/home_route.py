@@ -72,7 +72,9 @@ def quote_apache(path: str) -> str:
 def get_latest(library, exts, num_files=10):
     directory_url = os.path.join(MEDIA_DIR, library.lower())
     folders = get_recent_folders(directory_url, exts, num_files)
-    relative_paths = [os.path.relpath(folder, APP_ROOT) for folder in folders]
+    relative_paths = [
+        str(Path("media") / Path(folder).relative_to(MEDIA_DIR)) for folder in folders
+    ]
     return relative_paths
 
 
@@ -80,13 +82,17 @@ def list_video_folders(directory, exts):
     video_files = []
     top_level_dir = os.path.basename(os.path.normpath(directory))
     for dirpath, dirnames, filenames in os.walk(os.path.join(APP_ROOT, directory)):
+        relative_folder = Path(dirpath).relative_to(MEDIA_DIR)
+        if relative_folder.parts[:2] == ("music", "downloading"):
+            dirnames.clear()
+            continue
         if os.path.basename(dirpath) == top_level_dir:
             continue
         for entry in filenames:
             if entry.lower().endswith(tuple(exts)):
                 full_path = os.path.join(dirpath, entry)
                 folder = str(Path(full_path).parent.as_posix())
-                if folder not in video_files and "media/music/downloading" not in folder:
+                if folder not in video_files:
                     video_files.append(folder)
     return video_files
 

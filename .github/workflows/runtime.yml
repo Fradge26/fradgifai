@@ -1,0 +1,31 @@
+name: Runtime checks
+
+on:
+  pull_request:
+    branches: [develop]
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify locked runtime on Ubuntu 26.04
+        run: |
+          docker run --rm -v "$PWD:/source:ro" ubuntu:26.04 bash -euo pipefail -c '
+            apt-get update
+            apt-get install -y --no-install-recommends ca-certificates curl zlib1g
+            curl -fsSL https://astral.sh/uv/0.13.13/install.sh | env UV_UNMANAGED_INSTALL=/tmp/uv sh
+            export PATH="/tmp/uv:$PATH"
+            export UV_PROJECT_ENVIRONMENT=/tmp/fradgifai-venv
+            cd /source
+            uv python install "$(cat .python-version)"
+            uv sync --locked
+            uv run --locked python -m pytest -p no:cacheprovider
+          '

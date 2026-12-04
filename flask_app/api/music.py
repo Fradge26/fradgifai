@@ -8,10 +8,14 @@ from datetime import datetime as dt
 from flask import jsonify, send_from_directory, request, render_template
 from mutagen import File
 from mutagen.id3 import ID3, APIC
-from pathlib import Path
 
 from . import music_bp
-from ..paths import MUSIC_DIR, ALBUMS_JSON_PATH, ALBUM_ART_DIR, ALBUM_ART_DIR_URL
+from ..paths import (
+    ALBUM_ART_DIR,
+    ALBUM_ART_DIR_URL,
+    MUSIC_DIR,
+    catalog_file,
+)
 
 
 logging.debug(f"api started: {__file__}")
@@ -107,8 +111,9 @@ def get_album_list():
                         }
                     )
         final_albums_dict = {"albums": album_list}
-        Path(ALBUMS_JSON_PATH).parent.mkdir(exist_ok=True, parents=True)
-        with open(ALBUMS_JSON_PATH, "w") as final:
+        catalog = catalog_file()
+        catalog.parent.mkdir(exist_ok=True, parents=True)
+        with catalog.open("w") as final:
             json.dump(final_albums_dict, final)
         return jsonify({"success": f"{len(album_list)} albums written to albums.json at {dt.now()}"}, 200)
 
@@ -143,6 +148,7 @@ def get_album_art_path(album_path, audio):
 
     if os.path.exists(album_art_filepath):
         return album_art_rel_filepath
+    ALBUM_ART_DIR.mkdir(parents=True, exist_ok=True)
     folder_img = next((f for f in os.listdir(album_path) if f.lower().endswith('.jpg')), None)
     if folder_img:
         with Image.open(os.path.join(album_path, folder_img)) as img:

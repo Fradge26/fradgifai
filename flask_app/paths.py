@@ -1,13 +1,39 @@
+import os
 from pathlib import Path
+
+
+def configured_path(variable, default):
+    value = os.environ.get(variable)
+    return Path(value).expanduser().resolve() if value else default
 
 
 APP_ROOT = Path(__file__).resolve().parent.parent
 FLASK_APP_DIR = APP_ROOT / "flask_app"
 STATIC_DIR = APP_ROOT / "static"
-MEDIA_DIR = APP_ROOT / "media"
-MUSIC_DIR = MEDIA_DIR / "music" / "complete"
-ALBUMS_JSON_PATH = STATIC_DIR / "json" / "albums.json"
-ALBUM_ART_DIR = STATIC_DIR / "album-art"
-ALBUM_ART_DIR_URL = "/static/album-art"
+MEDIA_DIR = configured_path("FRADGIFAI_MEDIA_DIR", APP_ROOT / "media")
 MUSIC_DIR_REL = Path("media") / "music" / "complete"
-APACHE_LOG_DIR = Path("/var/log/apache2")
+MUSIC_DIR = MEDIA_DIR / "music" / "complete"
+DEFAULT_ALBUMS_JSON_PATH = STATIC_DIR / "json" / "albums.json"
+catalog_override = os.environ.get("FRADGIFAI_CATALOG_PATH")
+ALBUMS_JSON_PATH = (
+    Path(catalog_override).expanduser().absolute()
+    if catalog_override
+    else DEFAULT_ALBUMS_JSON_PATH
+)
+DEFAULT_ALBUM_ART_DIR = STATIC_DIR / "album-art"
+ALBUM_ART_DIR = configured_path("FRADGIFAI_ART_DIR", DEFAULT_ALBUM_ART_DIR)
+ALBUM_ART_DIR_URL = "/static/album-art"
+APACHE_LOG_DIR = configured_path("FRADGIFAI_LOG_DIR", Path("/var/log/apache2"))
+
+
+def catalog_file():
+    """Choose the same catalog target for reads and rebuilds."""
+    path = ALBUMS_JSON_PATH
+    if catalog_override and any(
+        component.is_symlink() for component in (path, *path.parents)
+    ):
+        raise ValueError("Catalog path cannot contain symlinks")
+    path = Path(os.path.realpath(path, strict=os.path.ALLOW_MISSING))
+    if path.exists() and not path.is_file():
+        raise ValueError("Catalog path must refer to a regular file")
+    return path
