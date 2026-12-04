@@ -1,0 +1,38 @@
+# Proposed anonymous access policy
+
+FradgifAI remains an anonymous, accountless music streaming application. Listeners can browse, play music, request features and vote without registering or supplying an email address or password. The service creates no persistent listener profiles or individual listening histories. The product owner has a separate authenticated administrative entry point.
+
+## Access by surface
+
+| Surface | Proposed access |
+| --- | --- |
+| Landing page | Public. A minimal page explains anonymous entry and loads the self-hosted challenge and its required assets. It publishes no catalog or library details. |
+| Music pages, APIs, catalog, art and browser media | Require a valid signed anonymous cookie in both Legacy Mode and the evolving interface. Apply the same policy to direct URLs and alternate static and media paths. Keep origin services private and directory autoindex disabled by default. Mode preference is local presentation state and grants no access. |
+| Chromecast media | Apply the ordinary protected-media policy. A receiver without valid access cannot fetch tracks. Cast can be disabled in hosted releases. |
+| Feature requests and votes | Accept anonymous submissions after gateway entry. Apply separate write limits, duplicate suppression and moderation. Review submissions as untrusted input. Approved work still enters GitHub Issues through the trusted ticket authorisation workflow. |
+| Administration | Separate owner-only authenticated access for catalogue rebuilds, moderation and other administrative actions. Use a distinct credential and session scope. Anonymous cookies convey no admin authority. |
+| Legacy location and logs | Disable the log-derived location route and associated outbound lookups on hosted instances. Limit operational logging to diagnostic and abuse-control needs. |
+
+## Anonymous entry and abuse controls
+
+- Self-host ALTCHA or an equivalent open-source proof-of-work solution on ops-controlled infrastructure. Serve the challenge assets locally, with no third-party CAPTCHA, fingerprinting or device identification. Proof-of-work makes automated access more expensive. It cannot establish whether a visitor is human or enforce one vote per person. Test for usability on low-power devices and under shared-network conditions. [ALTCHA security recommendations](https://altcha.org/docs/integration/security-recommendations/)
+- Issue bounded, expiring challenges for the intended action. Verify the solution, signature and expiry on the server. Atomically consume each accepted challenge once across replicas, including concurrent submissions. Keep replay state only for the necessary validity window. Rate-limit challenge issuance and verification, and fail closed on protected requests when verification or replay state is unavailable.
+- After verification, issue a signed, expiring anonymous cookie over HTTPS with host-only scope, `Secure`, `HttpOnly` and an appropriate `SameSite` policy. Enforce expiry on the server and plan signing-key rotation. Keep claims minimal and omit personal data and durable identifiers. A short-lived random session value can support abuse limits within its validity window.
+- Apply separate request, concurrency and bandwidth limits where relevant to challenge endpoints, catalog browsing, media delivery and feedback writes. Combine short-lived counters and aggregate limits where practical so rotating cookies cannot reset every limit. If network signals are needed, use trusted proxy information, minimise stored data and expire it promptly. Tune limits to allow normal playback, seeks and shared networks.
+- Retain aggregate operational metrics without a listener timeline. Redact cookies, signed URLs and challenge payloads from application, proxy and error logs. Avoid linking IPs or temporary access identifiers with track paths in retained logs. Keep abuse counters and replay state purpose-limited, time-bounded and separate from feedback records.
+
+## Chromecast access
+
+The existing Cast implementation is a secondary feature with known reliability limitations. A receiver may connect successfully yet fail to play because it fetches media separately and cannot be assumed to have the browser's anonymous access cookie. Preserve the implementation where practical and disable Cast when it conflicts with protected delivery. Keep direct media behind the gateway and document any unavailable Cast controls or playback, with browser playback as the supported path. Signed media URLs, receiver tests and playback repairs are deferred P2 work. Any future proposal must preserve the gateway's security and privacy guarantees.
+
+## Anonymous feedback and owner administration
+
+Use bounded input, output escaping, short-term duplicate suppression and action-specific limits for requests and votes. Escalate to another challenge or moderation when abuse warrants it. Protect cookie-authorised writes against CSRF. Store request text, moderation state and vote totals, with ephemeral deduplication state separate from the public records. Avoid collecting email, reusable voter identifiers or playback activity. Rate limits and time-bounded deduplication reduce abuse and permit repeat voting across distinct anonymous windows. The owner sets moderation and retention policy.
+
+The owner signs in through a separate ops-controlled administrative boundary. Authenticated admin actions require server-side authorisation and CSRF protection where applicable. Record administrative changes separately from listening traffic. Never use a public submission or vote to authorise autonomous application changes.
+
+## Ownership and validation
+
+Prefer enforcement in an independent gateway under `fradgifai-ops`. Ops owns challenge verification, cookie signing keys, replay and rate-limit state, admin authentication, private origin routing and hosted enforcement. Application tickets can define route contracts, handle expired access and implement feedback workflows. Test these interfaces locally using synthetic media and a gateway double or disposable local instance with test-only keys. Agent VMs and app build CI require no hosted gateway credentials or management access.
+
+Before hosted exposure, validate public versus protected surfaces, origin and alias bypass prevention, expired or tampered cookies, concurrent challenge replay, rate limits, logging redaction, and anonymous versus admin separation. Verify normal browser playback through the gateway. Cast compatibility does not gate nightly or stable releases. Open decisions include challenge provider and accessibility settings, lifetimes and quotas, moderation rules, operational retention windows and the owner's administrative authentication mechanism.
