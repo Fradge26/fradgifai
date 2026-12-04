@@ -1,1 +1,7 @@
 .idea/
+.venv/
+__pycache__/
+/media/
+/static/json/albums.json
+/static/album-art/*.jpg
+!/static/album-art/default_album_art.jpg

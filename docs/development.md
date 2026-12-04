@@ -11,21 +11,61 @@
 | Legacy Mode | Keep the baseline-derived interface available alongside the evolving interface. Establish secured Legacy Mode and its regression suite before substantial frontend redesign. See the [architecture proposal](architecture.md#legacy-mode-architecture-proposal). |
 | Browser and media | Use Playwright with its pinned Chromium revision and generate synthetic media with a pinned FFmpeg build. Windows-native development is optional and outside the release gate. |
 
-These are target decisions. The checkout still uses the inherited runtime described below.
+## Ubuntu 26.04 development bootstrap
 
-## What runs today
-
-The checkout needs Python and the four packages in [requirements.txt](../requirements.txt). No Python version is declared in project metadata yet. The audit exercised Python 3.14.3 on Windows, while the historical Apache wrapper references Python 3.10. That smoke check does not qualify the Ubuntu runtime. There is no required frontend build to serve the checked-in CSS and JS. Regenerating the homepage stylesheet additionally needs Sass and Bulma, whose versions are currently unspecified.
-
-In a disposable Ubuntu guest with Python and venv support installed, the current checkout can run Flask on loopback for template and metadata checks. Use synthetic media and keep personal logs out of the guest.
+Run these commands from the checkout root in an approved disposable Ubuntu 26.04 LTS guest with Bash and the `curl`, `ca-certificates` and `zlib1g` packages installed. The first install needs access to Astral's releases and managed Python downloads, and to PyPI.
 
 ```bash
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m flask --app flask_app.main:app run --host 127.0.0.1
+set -o pipefail
+curl -fsSL https://astral.sh/uv/0.13.13/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
+uv python install "$(cat .python-version)"
+uv sync --locked
 ```
 
-These installs are currently unpinned. Keep the location route out of a smoke run if the guest has real logs at the fixed path. A fresh search requires a generated catalog and audio playback requires a local media server that supplies the `/media/` URLs at the same origin. The bare Flask server exercises neither live media delivery nor the Apache directory listings. Keep the scratch checkout disposable because there are no ignore rules for the virtual environment, catalog, media tree or artwork cache. The audited branch contains no tracked test suite or build runner.
+The project supports Python 3.14 and later. The reference bootstrap pins Python 3.14.4 and uv 0.13.13. CI checks the lock with `uv sync --locked`. For deliberate dependency changes, regenerate the lock using `uv lock` and review both dependency inputs together. For a runtime-only environment use `uv sync --locked --no-dev`.
+
+```bash
+uv run --locked python -m pytest
+uv run --locked ruff check
+uv run --locked ruff format --check
+```
+
+Use the module invocation above locally and in CI. Pytest adds the checkout root to its import path for either entry point. The runtime CI job runs inside an Ubuntu 26.04 Docker container with a read-only checkout, disables pytest's cache provider and uses writable temporary locations for the virtual environment and test state. The two-session test requires IPv4 loopback sockets. Its synthetic MP3 frames and Pillow-generated JPEG require no FFmpeg, Chromium or Apache installation.
+
+The Ruff commands cover the full checkout. At the issue #1 baseline, `develop` reported 35 lint violations and seven files needing formatting. The current checkout reports 31 inherited violations and five files with inherited formatting debt. The runtime CI job gates the locked install and runtime regression tests. Repository-wide Ruff gating is part of the proposed build checks.
+
+### Isolated sessions
+
+Start `uv run --locked python -m flask_app.dev_session` in each of two terminals. Each process prints its scratch directory and an OS-assigned loopback port. Put synthetic media under the printed directory's `media/` and only scratch Apache logs under `logs/`. For example, place synthetic MP3s under `media/music/complete/Example Album/`, visit `/music/album_list` to rebuild, then open `/music/search` on that session's address. Logs may be left empty. The process uses its own catalog and artwork cache, even when path overrides are inherited from the terminal.
+
+Stop each process with Ctrl+C or SIGTERM. Normal shutdown removes its scratch directory and releases its port. If abruptly killed, remove the specific printed scratch directory after confirming the process has exited. The worktree's `.venv` and uv's dependency cache can be reused. Remove the worktree's `.venv` to reset the environment.
+
+The session launcher isolates application state by creating fresh paths. Processes under the same OS identity can access files that identity owns. Separate VM or OS identities provide isolation from other processes acting outside the launcher.
+
+### Runtime and public assets
+
+| Component | Source and serving contract |
+| --- | --- |
+| Python runtime | PyPI packages declared in `pyproject.toml`. Flask provides WSGI and Jinja rendering, Mutagen reads tags and durations, Pillow processes JPEGs and Requests supports the inherited IPinfo integration. Ruff and pytest are development tools. |
+| HTML and application frontend | `flask_app/templates/`, first-party scripts in `static/js/`, styles in `static/css/`, and checked-in images and icons under `static/`. Flask serves public assets at `/static/`. |
+| Vendored browser assets | Howler 2.2.3, jQuery 3.7.1, DataTables 2.1.8 and Leaflet 1.9.4, including their checked-in CSS and Leaflet marker images. Versions come from the vendored files. |
+| Stylesheet sources | `scss/homepage.scss` depends on Sass and Bulma. Serve the checked-in CSS directly. The Sass and Bulma versions used to regenerate it remain unspecified. |
+| Remote browser resources | Google Cast sender script and OpenStreetMap tiles load from external hosts on the pages that use them. |
+| State and media | See the path table below. Apache historically served the media and directory listings under `/media/`. The session launcher serves Flask routes, catalog and artwork. Browser playback still needs a same-origin local media server. |
+
+Paths are read when the app imports. Use absolute overrides for direct Flask or WSGI launches. Relative overrides resolve against the launch directory. Without an override, the app uses these inherited disk locations.
+
+| Variable | Default | Browser contract |
+| --- | --- | --- |
+| `FRADGIFAI_MEDIA_DIR` | `media/` | Homepage links retain the `media/` prefix. Music stays under `music/complete/` within the root. Configure the HTTP media server for the same media root. |
+| `FRADGIFAI_CATALOG_PATH` | `static/json/albums.json` | Flask serves the configured file at `/static/json/albums.json`. |
+| `FRADGIFAI_ART_DIR` | `static/album-art/` | Flask serves generated JPEGs at `/static/album-art/<name>.jpg`. The bundled default artwork keeps its existing URL. |
+| `FRADGIFAI_LOG_DIR` | `/var/log/apache2/` | The inherited location route reads access logs here. Use synthetic logs in development. |
+
+Set paths before startup and use a fresh process for each configuration. The default catalog supports operator-managed file and directory symlinks. Reads and rebuilds use the same resolved target, and an existing target must be a regular file. An explicit catalog override must have a symlink-free path. Flask returns 404 when reading an invalid catalog path and 500 when asked to rebuild it.
+
+Flask applies the configured catalog and artwork paths across equivalent static URLs, including when the session file is missing. With a catalog or artwork override active, other static URLs through symlinks return 404 so they cannot alias checkout-generated files. The bundled default artwork remains available at its existing URL. To roll back overrides, stop the process, unset the variables and restart. A deployment that maps `/static/` directly in Apache needs an explicit routing decision before enabling catalog or artwork overrides.
 
 ## Proposed isolated environment
 
@@ -35,7 +75,7 @@ Use versioned Ubuntu 26.04 LTS VM images for agent sessions and build verificati
 | --- | --- |
 | Work isolation | One Git worktree per ticket and unique scratch paths, loopback ports and browser contexts per run within the agent VMs. Build from a read-only source snapshot. Provide idempotent setup and scoped cleanup. Verify simultaneous runs cannot read or overwrite each other's state. Application LXCs run under an unprivileged container mapping and dedicated service identities, with independently scoped writable state and read-only source media where required. |
 | Media fixtures | Use pinned FFmpeg to generate short distinguishable MP3 tones with deterministic ID3 tags. Add Unicode, spaces, URL metacharacters permitted by the host, duplicate names across albums, missing/invalid tags, multi-disc folders, first-folder JPEG, embedded art and corrupt media. Generate small images and dummy movie, TV and sheet entries. Standard fixture sizes should support fast smoke tests and separately configurable benchmark runs. |
-| Disposable state | Per test or run, supply a temporary media root, catalog, artwork cache and synthetic logs. Use temporary module-constant overrides while establishing characterization tests, then introduce approved configurable paths. No database service is needed today. If an approved ticket introduces a database, add isolated per-run instances or temporary DB files using the production engine/version where relevant, seed through migrations and verify clean reset and upgrade from a previous schema. |
+| Disposable state | Per test or run, supply a temporary media root, catalog, artwork cache and synthetic logs. Use the configurable paths above for characterization and regression tests. No database service is needed today. If an approved ticket introduces a database, add isolated per-run instances or temporary DB files using the production engine/version where relevant, seed through migrations and verify clean reset and upgrade from a previous schema. |
 | HTTP parity | Use a loopback-only Apache frontend for browser checks, with the Flask app and `/media/` on the same origin. Verify Range handling, media MIME types, encoded paths and errors across both components. Cover autoindex only if the owner retains it. |
 | External services | Deny external egress during tests after dependency bootstrap. Mock IPinfo success, timeout, malformed responses and missing data. Provide synthetic current and rotated logs. Block the Cast loader during browser playback checks and fulfill map tile requests locally if needed. Fresh browser contexts and blocked service workers make routing interception predictable. [Playwright network interception](https://playwright.dev/python/docs/network) |
 | Dependencies and builds | Pin the uv version and interpreter patch version used by each build. Resolve direct and transitive dependencies through `uv.lock` and use `uv sync --locked` for setup and `uv sync --locked --no-dev` for the runtime environment. Record Ubuntu image and system package inputs, including FFmpeg and Chromium libraries, and the matching Chromium revision. Inventory vendored assets. Build a versioned artifact from a clean commit with an inventory and digest. Compare builds from identical inputs and record any provenance-only differences. Keep generated catalog, caches, logs, media and dev credentials out of artifacts. [uv locking and syncing](https://docs.astral.sh/uv/concepts/projects/sync/) |
