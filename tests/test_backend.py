@@ -189,8 +189,15 @@ def test_location_service_failure_renders_fallback(backend, library, monkeypatch
     lookup = Mock()
     if failure == "timeout":
         lookup.side_effect = Timeout("synthetic timeout")
+    elif failure == "http":
+        lookup.return_value.status_code = 503
+        lookup.return_value.json.return_value = {
+            "loc": "51.5,-0.1",
+            "city": "Fixture City",
+            "country": "GB",
+        }
     else:
-        lookup.return_value.status_code = 503 if failure == "http" else 200
+        lookup.return_value.status_code = 200
         lookup.return_value.json.return_value = {"loc": "invalid"}
     monkeypatch.setattr("requests.get", lookup)
     response = backend.get("/whereisluke")
