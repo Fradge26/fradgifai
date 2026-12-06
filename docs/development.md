@@ -25,13 +25,15 @@ uv sync --locked
 
 The project supports Python 3.14 and later. The reference bootstrap pins Python 3.14.4 and uv 0.13.13. CI checks the lock with `uv sync --locked`. For deliberate dependency changes, regenerate the lock using `uv lock` and review both dependency inputs together. For a runtime-only environment use `uv sync --locked --no-dev`.
 
+Before running pytest, install the Ubuntu 26.04 package `ffmpeg=7:8.0.1-3ubuntu2` and make it available on `PATH`. The two-session test uses the generated media library, whose fixture requires `ffmpeg -version` to report `8.0.1-3ubuntu2`.
+
 ```bash
 uv run --locked python -m pytest
 uv run --locked ruff check
 uv run --locked ruff format --check
 ```
 
-Use the module invocation above locally and in CI. Pytest adds the checkout root to its import path for either entry point. The runtime CI job runs inside an Ubuntu 26.04 Docker container with a read-only checkout, disables pytest's cache provider and uses writable temporary locations for the virtual environment and test state. The two-session test requires IPv4 loopback sockets. Its synthetic MP3 frames and Pillow-generated JPEG require no FFmpeg, Chromium or Apache installation.
+Use the module invocation above locally and in CI. Pytest adds the checkout root to its import path for either entry point. The runtime CI job runs inside an Ubuntu 26.04 Docker container with a read-only checkout, disables pytest's cache provider and uses writable temporary locations for the virtual environment and test state. The two-session test requires IPv4 loopback sockets.
 
 The Ruff commands cover the full checkout. At the issue #1 baseline, `develop` reported 35 lint violations and seven files needing formatting. The current checkout reports 31 inherited violations and five files with inherited formatting debt. The runtime CI job gates the locked install and runtime regression tests. Repository-wide Ruff gating is part of the proposed build checks.
 
