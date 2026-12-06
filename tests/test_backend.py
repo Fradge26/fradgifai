@@ -128,12 +128,10 @@ def test_invalid_album_paths(backend, library, path):
     assert isinstance(response.json["error"], str)
 
 
-@pytest.mark.xfail(strict=True, raises=KnownAlbumDefect, reason="#7: missing albums return 500")
-def test_missing_album_returns_client_error(backend, library):
+def test_missing_album_returns_not_found(backend, library):
     response = album_response(backend, "Absent")
-    if response.status_code == 500 and "No such file or directory" in response.json["error"]:
-        raise KnownAlbumDefect("Missing album treated as server error")
     assert response.status_code == 404
+    assert response.json == {"error": "Album not found"}
 
 
 @pytest.mark.xfail(strict=True, raises=KnownAlbumDefect, reason="#7: uppercase MP3s are skipped")

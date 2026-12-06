@@ -50,7 +50,10 @@ def get_album():
 
     try:
         # List all MP3 files in the specified directory
-        music_files = list_music_files(album_path)
+        try:
+            music_files = list_music_files(album_path)
+        except FileNotFoundError:
+            return jsonify({'error': 'Album not found'}), 404
         track_durations = get_track_durations(album_path, music_files)
         f1 = next(f for f in os.listdir(album_path) if f.endswith(".mp3"))
         audio_file = File(f"{album_path}/{f1}")
