@@ -8,8 +8,9 @@ The Flask test client exercises clean startup, the search page and its catalog, 
 
 | Strict expected failure | Follow-up |
 | --- | --- |
-| An absent album currently returns a server error where the test expects HTTP 404. | [#7](backlog.md#7-stabilise-album-details-artwork-and-name-handling) |
 | The catalog currently omits an album whose only track has an uppercase MP3 extension. | [#7](backlog.md#7-stabilise-album-details-artwork-and-name-handling) |
 | Album details currently returns HTTP 500 for an album whose only track has an uppercase MP3 extension. | [#7](backlog.md#7-stabilise-album-details-artwork-and-name-handling) |
+
+The missing-album regression test checks that the album details endpoint returns HTTP 404 with the generic JSON body `{"error": "Album not found"}`.
 
 CI runs `python -P -m coverage run --branch --source=flask_app -m pytest -o addopts= -p no:cacheprovider` followed by `python -P -m coverage report` on each pass. The log reports statements, missing lines, branch counts, partial branches, and missing line and branch locations. Coverage measures the pytest process, so the inherited subprocess checks do not contribute their application execution to these totals. [Coverage.py 7.13.5 release files](https://pypi.org/project/coverage/7.13.5/#files)
