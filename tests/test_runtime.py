@@ -11,9 +11,9 @@ from urllib.parse import urlencode
 from urllib.request import urlopen
 
 import pytest
-from PIL import Image
 
 from flask_app.paths import APP_ROOT
+from generate_fixtures import FOLDER_ALBUM
 
 PATH_OVERRIDES = (
     "FRADGIFAI_MEDIA_DIR",
@@ -328,7 +328,7 @@ with patch("requests.get", return_value=location) as lookup, app.test_client() a
         )
 
 
-def test_two_sessions_keep_state_and_public_urls_separate(tmp_path):
+def test_two_sessions_keep_state_and_public_urls_separate(tmp_path, generated_library):
     with session(tmp_path, "first.log") as (first_root, first_url):
         with session(tmp_path, "second.log") as (second_root, second_url):
             assert first_root != second_root
@@ -338,10 +338,8 @@ def test_two_sessions_keep_state_and_public_urls_separate(tmp_path):
 
             album_name = "Test album & café"
             album = first_root / "media/music/complete" / album_name
-            album.mkdir(parents=True)
-            frame = bytes.fromhex("fffb9064") + bytes(413)
-            (album / "track.mp3").write_bytes(frame * 8)
-            Image.new("RGB", (2, 2)).save(album / "cover.jpg")
+            source_album = generated_library / "media/music/complete" / FOLDER_ALBUM
+            shutil.copytree(source_album, album)
             movie = first_root / "media/movies/Test movie"
             movie.mkdir(parents=True)
             (movie / "fixture.mp4").touch()
