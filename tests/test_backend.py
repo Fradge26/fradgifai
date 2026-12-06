@@ -74,7 +74,7 @@ def test_homepage_orders_recent_complete_albums(backend, library):
     assert response.status_code == 200
     links = [
         f"/music/play/?path={quote(name)}".encode()
-        for name in (FALLBACK_ALBUM, EMBEDDED_ALBUM, FOLDER_ALBUM)
+        for name in (UPPERCASE_ALBUM, FALLBACK_ALBUM, EMBEDDED_ALBUM, FOLDER_ALBUM)
     ]
     positions = [response.data.index(link + b'"') for link in links]
     assert positions == sorted(positions)
