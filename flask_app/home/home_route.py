@@ -40,7 +40,7 @@ def homepage():
                 href_path = quote_apache(file)
                 normalized_latest_files[library].append({
                     "text": filename,
-                    "href": href_path
+                    "href": f"{href_path}/"
                 })
 
     # Render template to a string

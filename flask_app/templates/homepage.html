@@ -16,8 +16,8 @@
         <h2 class="title">Media Libraries</h2>
 
         <div class="buttons">
-            <a class="button is-link" href="/media/movies">Movies</a>
-            <a class="button is-link" href="/media/tv">TV</a>
+            <a class="button is-link" href="/media/movies/">Movies</a>
+            <a class="button is-link" href="/media/tv/">TV</a>
 
             <!-- Music Dropdown -->
             <div class="dropdown is-hoverable">
@@ -27,12 +27,12 @@
                 <div class="dropdown-menu" id="dropdown-menu" role="menu">
                     <div class="dropdown-content">
                         <a href="/music/search" class="dropdown-item">Search</a>
-                        <a href="/media/music/complete" class="dropdown-item">Directory</a>
+                        <a href="/media/music/complete/" class="dropdown-item">Directory</a>
                     </div>
                 </div>
             </div>
 
-            <a class="button is-link" href="/media/sheets">Sheet Music</a>
+            <a class="button is-link" href="/media/sheets/">Sheet Music</a>
         </div>
 
         {% for library, files in latest_files.items() %}
