@@ -132,6 +132,11 @@ at `static/autoindex/header.html` alongside the existing Fradgify styles and
 navigation scripts. The fragment is scoped to the development media directory
 so its settings apply to the libraries beneath it.
 
+The header uses the same HTML 4.01 doctype and plain directory heading as
+the production Apache reference. The fragment uses FancyIndexing with
+`-HTMLTable` so a parent configuration cannot turn the compact, preformatted
+columns into a table. Apache still generates the entries and sort links.
+
 The installed CT 219 updater, managed in `fradgifai-ops`, validates the
 release fragment, including its `HeaderName` directive, stages the released
 HTML header for Apache's autoindex subrequest, and generates the root-owned
@@ -141,7 +146,10 @@ existing development access rules and read-only media mounts in place.
 Deployment runs `apache2ctl configtest`. The current CT 219 configuration
 passed this check and the music mount was confirmed read-only. After
 deployment, use a browser with development access to open `/media/` and a
-nested listing in each mounted library. Check that each heading identifies
-the current directory, that the Fradgify styles and navigation load, and that
-an existing media link opens. Roll back through managed provisioning by
-restoring the previous release and its media directory configuration.
+nested listing in each mounted library. Compare equivalent development and
+production listings at 1440 × 900 and 390 × 844 CSS pixels. Compare the
+heading and tab title, navbar and mobile menu, row spacing, typography and
+column alignment. In development, check parent navigation, column sorting
+and opening a media link, including an encoded path where available. Roll
+back through managed provisioning by restoring the previous release and its
+media directory configuration.

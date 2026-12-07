@@ -150,6 +150,14 @@ with app.test_client() as client:
 
 
 def test_autoindex_presentation_is_bundled():
+    fragment = APP_ROOT / "apache/fradgifai-dev-media.conf"
+    index_options = next(
+        line.split()[1:]
+        for line in fragment.read_text().splitlines()
+        if line.startswith("IndexOptions ")
+    )
+    assert {"+FancyIndexing", "-HTMLTable", "+SuppressHTMLPreamble"} <= set(index_options)
+
     run_app_script(
         """
 from flask_app.main import app
@@ -158,8 +166,12 @@ client = app.test_client()
 header = client.get("/static/autoindex/header.html")
 assert header.status_code == 200
 assert header.mimetype == "text/html"
+assert header.data.startswith(
+    b'<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN" '
+    b'"http://www.w3.org/TR/html4/strict.dtd">'
+)
 assert b'name="viewport"' in header.data
-assert b'<h1 id="directory-heading"' in header.data
+assert b'<h1 id="directory-heading">Media directory</h1>' in header.data
 for url in (
     "/static/autoindex/heading.js",
     "/static/css/homepage.min.css",
