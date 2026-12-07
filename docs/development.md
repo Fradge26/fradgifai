@@ -124,3 +124,22 @@ Keep build CI separate from deployment. Third-party CI actions, if introduced, s
 4. Which trusted signal authorises work on an issue, how should disputes or high-risk changes be reviewed, and who records approval of a stable release?
 5. What artifact and provenance contract can the external consumer accept? Which readiness checks, functional exceptions, security thresholds and rollback expectations apply to each channel?
 6. How should rebuilds be triggered in the product, and how fresh must homepage/catalog results be? Confirm whether serving near-real-time updates is a requirement before choosing caching or indexing changes.
+
+### Development media directory listings on CT 219
+
+The application release ships `apache/fradgifai-dev-media.conf` and the header
+at `static/autoindex/header.html` alongside the existing Fradgify styles and
+navigation scripts. The fragment is scoped to the development media directory
+so its settings apply to the libraries beneath it.
+
+Managed provisioning in `fradgifai-ops` must include the release fragment in
+the existing CT 219 media directory configuration and allow `HeaderName` in
+the updater before deployment. Apache needs to resolve the header URI to the
+release's static file for its autoindex subrequest. Keep the existing
+development access rules and read-only media mounts in place.
+
+Deployment runs `apache2ctl configtest`. After deployment, use a browser with
+development access to open `/media/` and a listing in each mounted library.
+Check that the Fradgify styles and navigation load, and open an existing media
+link. Roll back through managed provisioning by restoring the previous
+release and its media directory configuration.
