@@ -149,6 +149,30 @@ with app.test_client() as client:
     assert not list(target.iterdir())
 
 
+def test_autoindex_presentation_is_bundled():
+    run_app_script(
+        """
+from flask_app.main import app
+
+client = app.test_client()
+header = client.get("/static/autoindex/header.html")
+assert header.status_code == 200
+assert header.mimetype == "text/html"
+assert b'name="viewport"' in header.data
+assert b'<h1 id="directory-heading"' in header.data
+for url in (
+    "/static/autoindex/heading.js",
+    "/static/css/homepage.min.css",
+    "/static/css/autoindex.css",
+    "/static/js/add-navbar.js",
+    "/static/js/custom-navbar.js",
+):
+    assert url.encode() in header.data
+    assert client.get(url).status_code == 200
+"""
+    )
+
+
 def test_static_route_uses_session_generated_files(tmp_path, scratch_checkout):
     static = scratch_checkout / "static"
     shared_catalog = static / "json/albums.json"
