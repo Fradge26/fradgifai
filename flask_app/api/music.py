@@ -55,8 +55,8 @@ def get_album():
         except FileNotFoundError:
             return jsonify({'error': 'Album not found'}), 404
         track_durations = get_track_durations(album_path, music_files)
-        f1 = next(f for f in os.listdir(album_path) if f.endswith(".mp3"))
-        audio_file = File(f"{album_path}/{f1}")
+        metadata_track = next(f for f in os.listdir(album_path) if f.lower().endswith(".mp3"))
+        audio_file = File(os.path.join(album_path, metadata_track))
         album_art = get_album_art_path(album_path, audio_file)
         artist, album, year = get_audio_file_info(audio_file)
         album_info = {"artist": artist, "album": album}
@@ -128,7 +128,7 @@ def get_album_list():
 def list_music_files(folder):
     filenames = os.listdir(folder.encode("utf-8"))
     out_files = [f.decode('utf-8').encode('utf-8', "surrogatepass").decode('utf-8') for f in filenames]
-    out_files = [f for f in out_files if f.endswith(".mp3")]
+    out_files = [f for f in out_files if f.lower().endswith(".mp3")]
     logging.debug(f"out_files: {out_files}")
     return sorted(out_files)
 

@@ -87,6 +87,7 @@ def test_homepage_orders_recent_complete_albums(backend, library):
         (FOLDER_ALBUM, sorted(FOLDER_TRACKS), "Fixture ensemble", FOLDER_ALBUM, (400, 400), 0),
         (EMBEDDED_ALBUM, ["Écho.mp3"], "Fixture soloist", "Embedded tones", (16, 10), 2),
         (FALLBACK_ALBUM, ["01 Tone.mp3"], "Fixture soloist", FALLBACK_ALBUM, None, None),
+        (UPPERCASE_ALBUM, ["01 TONE.MP3"], "Fixture soloist", UPPERCASE_ALBUM, None, None),
     ],
 )
 def test_album_details_and_artwork(
@@ -143,20 +144,6 @@ def test_catalog_selects_uppercase_mp3(backend, library):
     if paths == {FOLDER_ALBUM, EMBEDDED_ALBUM, FALLBACK_ALBUM}:
         raise KnownAlbumDefect("Album containing only an uppercase extension omitted")
     assert UPPERCASE_ALBUM in paths
-
-
-@pytest.mark.xfail(
-    strict=True,
-    raises=KnownAlbumDefect,
-    reason="#7: album details return 500 for uppercase-only MP3 albums",
-)
-def test_album_details_selects_uppercase_mp3(backend, library):
-    response = album_response(backend, UPPERCASE_ALBUM)
-    # The lowercase-only metadata lookup exhausts the iterator (StopIteration).
-    if response.status_code == 500 and response.json == {"error": ""}:
-        raise KnownAlbumDefect("No lowercase MP3 found for the album metadata lookup")
-    assert response.status_code == 200
-    assert response.json["musicFiles"] == ["01 TONE.MP3"]
 
 
 @pytest.mark.parametrize(
