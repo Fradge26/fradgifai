@@ -6,7 +6,7 @@ import os
 from PIL import Image
 from datetime import datetime as dt
 from flask import jsonify, send_from_directory, request, render_template
-from mutagen import File
+from mutagen import File, MutagenError
 from mutagen.id3 import ID3, APIC
 
 from . import music_bp
@@ -54,17 +54,39 @@ def get_album():
             track_candidates = list_music_files(album_path)
         except FileNotFoundError:
             return jsonify({'error': 'Album not found'}), 404
-        music_files = sorted(track_candidates)
-        track_durations = get_track_durations(album_path, music_files)
-        metadata_track = next((f for f in track_candidates if f.endswith(".mp3")), None)
+        track_durations = {}
+        metadata_track = None
+        for filename in track_candidates:
+            try:
+                track_path = resolve_music_subpath(os.path.join(album_path, filename))
+            except ValueError:
+                continue
+            if not os.path.isfile(track_path):
+                continue
+            lowercase_extension = filename.endswith(".mp3")
+            try:
+                audio = File(track_path)
+            except (OSError, MutagenError):
+                if lowercase_extension:
+                    raise
+                continue
+            if audio is None and not lowercase_extension:
+                continue
+            duration = getattr(getattr(audio, "info", None), "length", 0) or 0
+            track_durations[filename] = round(duration, 3)
+            if metadata_track is None or (
+                lowercase_extension and not metadata_track.endswith(".mp3")
+            ):
+                metadata_track = filename
+                audio_file = audio
+
         if metadata_track is None:
-            metadata_track = next(iter(track_candidates))
-        audio_file = File(os.path.join(album_path, metadata_track))
+            return jsonify({'error': 'No playable tracks found'}), 404
         album_art = get_album_art_path(album_path, audio_file)
         artist, album, year = get_audio_file_info(audio_file)
         album_info = {"artist": artist, "album": album}
         out_dict = {
-            'musicFiles': music_files,
+            'musicFiles': sorted(track_durations),
             'trackDurations': track_durations,
             'albumArt': album_art,
             "albumInfo": album_info
@@ -131,21 +153,9 @@ def get_album_list():
 def list_music_files(folder):
     filenames = os.listdir(folder.encode("utf-8"))
     out_files = [f.decode('utf-8').encode('utf-8', "surrogatepass").decode('utf-8') for f in filenames]
-    out_files = [
-        f for f in out_files
-        if f.lower().endswith(".mp3") and os.path.isfile(os.path.join(folder, f))
-    ]
+    out_files = [f for f in out_files if f.lower().endswith(".mp3")]
     logging.debug(f"out_files: {out_files}")
     return out_files
-
-
-def get_track_durations(folder, filenames):
-    track_durations = {}
-    for filename in filenames:
-        audio_file = File(os.path.join(folder, filename))
-        duration = getattr(getattr(audio_file, "info", None), "length", 0) or 0
-        track_durations[filename] = round(duration, 3)
-    return track_durations
 
 
 def get_album_art_path(album_path, audio):

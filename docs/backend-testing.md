@@ -10,7 +10,7 @@ The Flask test client exercises clean startup, the search page and its catalog, 
 | --- | --- |
 | The catalog currently omits an album whose only track has an uppercase MP3 extension. | [#7](backlog.md#7-stabilise-album-details-artwork-and-name-handling) |
 
-The album details regression test covers a direct request for an uppercase-only MP3 album and checks the original filename casing, track duration, album metadata, and default JPEG artwork response.
+The album details regression tests check the original filename casing, track duration, album metadata, and default JPEG artwork for a direct request to an uppercase-only MP3 album. They also check that malformed tracks with case-variant extensions and track symlinks resolving outside the library are skipped while valid lowercase tracks remain available. If no tracks survive filtering, the endpoint returns HTTP 404 with `{"error": "No playable tracks found"}`.
 
 The missing-album regression test checks that the album details endpoint returns HTTP 404 with the generic JSON body `{"error": "Album not found"}`.
 

@@ -170,6 +170,44 @@ def test_album_details_ignores_mp3_directories(backend, library, directory_name)
     assert set(response.json["trackDurations"]) == {"01 Tone.mp3"}
 
 
+def test_album_details_skips_malformed_case_variant_track(backend, library):
+    album_dir = library / "media/music/complete" / FALLBACK_ALBUM
+    (album_dir / "00 Broken.Mp3").write_bytes(b"ID3\x04\x00\x00\x00\x00\x00\x00")
+
+    response = album_response(backend, FALLBACK_ALBUM)
+    assert response.status_code == 200
+    assert response.json["musicFiles"] == ["01 Tone.mp3"]
+    assert set(response.json["trackDurations"]) == {"01 Tone.mp3"}
+    assert response.json["albumInfo"] == {
+        "artist": "Fixture soloist",
+        "album": FALLBACK_ALBUM,
+    }
+    assert response.json["albumArt"] == DEFAULT_ART
+
+
+@pytest.mark.parametrize("filename", ["00 External.MP3", "00 External.mp3"])
+def test_album_details_does_not_open_tracks_outside_library(
+    backend, library, monkeypatch, filename
+):
+    from flask_app.api import music
+
+    music_dir = library / "media/music/complete"
+    album_dir = music_dir / FALLBACK_ALBUM
+    outside_track = library / "outside.mp3"
+    shutil.copyfile(music_dir / EMBEDDED_ALBUM / "Écho.mp3", outside_track)
+    (album_dir / filename).symlink_to(outside_track)
+    read_audio = Mock(wraps=music.File)
+    monkeypatch.setattr(music, "File", read_audio)
+
+    response = album_response(backend, FALLBACK_ALBUM)
+    assert response.status_code == 200
+    assert response.json["musicFiles"] == ["01 Tone.mp3"]
+    assert set(response.json["trackDurations"]) == {"01 Tone.mp3"}
+    assert response.json["albumInfo"]["album"] == FALLBACK_ALBUM
+    assert response.json["albumArt"] == DEFAULT_ART
+    read_audio.assert_called_once_with(str(album_dir.resolve() / "01 Tone.mp3"))
+
+
 @pytest.mark.parametrize("path", ["../downloading/Pending", "/outside-fixture", "bad\0path"])
 def test_invalid_album_paths(backend, library, path):
     response = album_response(backend, path)
@@ -181,6 +219,15 @@ def test_missing_album_returns_not_found(backend, library):
     response = album_response(backend, "Absent")
     assert response.status_code == 404
     assert response.json == {"error": "Album not found"}
+
+
+def test_album_details_returns_not_found_when_no_tracks_survive_filtering(backend, library):
+    album_dir = library / "media/music/complete" / UPPERCASE_ALBUM
+    (album_dir / "01 TONE.MP3").write_bytes(b"not audio")
+
+    response = album_response(backend, UPPERCASE_ALBUM)
+    assert response.status_code == 404
+    assert response.json == {"error": "No playable tracks found"}
 
 
 @pytest.mark.xfail(strict=True, raises=KnownAlbumDefect, reason="#7: uppercase MP3s are skipped")
