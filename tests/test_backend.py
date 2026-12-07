@@ -1,4 +1,5 @@
 import io
+import os
 import shutil
 from unittest.mock import Mock
 from urllib.parse import quote
@@ -87,6 +88,7 @@ def test_homepage_orders_recent_complete_albums(backend, library):
         (FOLDER_ALBUM, sorted(FOLDER_TRACKS), "Fixture ensemble", FOLDER_ALBUM, (400, 400), 0),
         (EMBEDDED_ALBUM, ["Écho.mp3"], "Fixture soloist", "Embedded tones", (16, 10), 2),
         (FALLBACK_ALBUM, ["01 Tone.mp3"], "Fixture soloist", FALLBACK_ALBUM, None, None),
+        (UPPERCASE_ALBUM, ["01 TONE.MP3"], "Fixture soloist", UPPERCASE_ALBUM, None, None),
     ],
 )
 def test_album_details_and_artwork(
@@ -121,6 +123,91 @@ def test_album_details_and_artwork(
     assert len(list((library / "generated/art").iterdir())) == 1
 
 
+def test_album_details_prefers_first_lowercase_track_metadata(backend, library, monkeypatch):
+    music_dir = library / "media/music/complete"
+    album_dir = music_dir / EMBEDDED_ALBUM
+    directory_order = ["01 TONE.MP3", "Écho.mp3", "02 Tone.mp3"]
+    shutil.copyfile(
+        music_dir / UPPERCASE_ALBUM / directory_order[0], album_dir / directory_order[0]
+    )
+    shutil.copyfile(
+        music_dir / FALLBACK_ALBUM / "01 Tone.mp3", album_dir / directory_order[2]
+    )
+
+    original_listdir = os.listdir
+    album_path = str(album_dir.resolve())
+
+    def listdir(path="."):
+        if path in (album_path, os.fsencode(album_path)):
+            if isinstance(path, bytes):
+                return [os.fsencode(name) for name in directory_order]
+            return directory_order.copy()
+        return original_listdir(path)
+
+    monkeypatch.setattr(os, "listdir", listdir)
+    response = album_response(backend, EMBEDDED_ALBUM)
+    assert response.status_code == 200
+    assert response.json["musicFiles"] == sorted(directory_order)
+    assert response.json["albumInfo"] == {
+        "artist": "Fixture soloist",
+        "album": "Embedded tones",
+    }
+    artwork = backend.get(response.json["albumArt"])
+    assert artwork.status_code == 200
+    assert artwork.mimetype == "image/jpeg"
+    with Image.open(io.BytesIO(artwork.data)) as image:
+        assert image.size == (16, 10)
+
+
+@pytest.mark.parametrize("directory_name", ["00.mp3", "00.MP3"])
+def test_album_details_ignores_mp3_directories(backend, library, directory_name):
+    album_dir = library / "media/music/complete" / FALLBACK_ALBUM
+    (album_dir / directory_name).mkdir()
+
+    response = album_response(backend, FALLBACK_ALBUM)
+    assert response.status_code == 200
+    assert response.json["musicFiles"] == ["01 Tone.mp3"]
+    assert set(response.json["trackDurations"]) == {"01 Tone.mp3"}
+
+
+def test_album_details_skips_malformed_case_variant_track(backend, library):
+    album_dir = library / "media/music/complete" / FALLBACK_ALBUM
+    (album_dir / "00 Broken.Mp3").write_bytes(b"ID3\x04\x00\x00\x00\x00\x00\x00")
+
+    response = album_response(backend, FALLBACK_ALBUM)
+    assert response.status_code == 200
+    assert response.json["musicFiles"] == ["01 Tone.mp3"]
+    assert set(response.json["trackDurations"]) == {"01 Tone.mp3"}
+    assert response.json["albumInfo"] == {
+        "artist": "Fixture soloist",
+        "album": FALLBACK_ALBUM,
+    }
+    assert response.json["albumArt"] == DEFAULT_ART
+
+
+@pytest.mark.parametrize("filename", ["00 External.MP3", "00 External.mp3"])
+def test_album_details_does_not_open_tracks_outside_library(
+    backend, library, monkeypatch, filename
+):
+    from flask_app.api import music
+
+    music_dir = library / "media/music/complete"
+    album_dir = music_dir / FALLBACK_ALBUM
+    outside_track = library / "outside.mp3"
+    shutil.copyfile(music_dir / EMBEDDED_ALBUM / "Écho.mp3", outside_track)
+    (album_dir / filename).symlink_to(outside_track)
+    read_audio = Mock(wraps=music.File)
+    monkeypatch.setattr(music, "File", read_audio)
+
+    response = album_response(backend, FALLBACK_ALBUM)
+    assert response.status_code == 200
+    assert response.json["musicFiles"] == ["01 Tone.mp3"]
+    assert set(response.json["trackDurations"]) == {"01 Tone.mp3"}
+    assert response.json["albumInfo"]["album"] == FALLBACK_ALBUM
+    assert response.json["albumArt"] == DEFAULT_ART
+    read_audio.assert_called_once_with(str(album_dir.resolve() / "01 Tone.mp3"))
+
+
 @pytest.mark.parametrize("path", ["../downloading/Pending", "/outside-fixture", "bad\0path"])
 def test_invalid_album_paths(backend, library, path):
     response = album_response(backend, path)
@@ -134,6 +221,15 @@ def test_missing_album_returns_not_found(backend, library):
     assert response.json == {"error": "Album not found"}
 
 
+def test_album_details_returns_not_found_when_no_tracks_survive_filtering(backend, library):
+    album_dir = library / "media/music/complete" / UPPERCASE_ALBUM
+    (album_dir / "01 TONE.MP3").write_bytes(b"not audio")
+
+    response = album_response(backend, UPPERCASE_ALBUM)
+    assert response.status_code == 404
+    assert response.json == {"error": "No playable tracks found"}
+
+
 @pytest.mark.xfail(strict=True, raises=KnownAlbumDefect, reason="#7: uppercase MP3s are skipped")
 def test_catalog_selects_uppercase_mp3(backend, library):
     assert backend.get("/music/album_list").status_code == 200
@@ -143,20 +239,6 @@ def test_catalog_selects_uppercase_mp3(backend, library):
     if paths == {FOLDER_ALBUM, EMBEDDED_ALBUM, FALLBACK_ALBUM}:
         raise KnownAlbumDefect("Album containing only an uppercase extension omitted")
     assert UPPERCASE_ALBUM in paths
-
-
-@pytest.mark.xfail(
-    strict=True,
-    raises=KnownAlbumDefect,
-    reason="#7: album details return 500 for uppercase-only MP3 albums",
-)
-def test_album_details_selects_uppercase_mp3(backend, library):
-    response = album_response(backend, UPPERCASE_ALBUM)
-    # The lowercase-only metadata lookup exhausts the iterator (StopIteration).
-    if response.status_code == 500 and response.json == {"error": ""}:
-        raise KnownAlbumDefect("No lowercase MP3 found for the album metadata lookup")
-    assert response.status_code == 200
-    assert response.json["musicFiles"] == ["01 TONE.MP3"]
 
 
 @pytest.mark.parametrize(
