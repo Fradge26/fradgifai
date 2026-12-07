@@ -149,6 +149,18 @@ with app.test_client() as client:
     assert not list(target.iterdir())
 
 
+def test_autoindex_uses_compact_fancy_indexing():
+    fragment = APP_ROOT / "apache/fradgifai-dev-media.conf"
+    directives = dict(line.split(maxsplit=1) for line in fragment.read_text().splitlines())
+    options = directives["IndexOptions"].split()
+
+    assert "+FancyIndexing" in options
+    assert "-HTMLTable" in options
+    assert "+HTMLTable" not in options
+    assert "+SuppressHTMLPreamble" in options
+    assert directives["HeaderName"] == "/static/autoindex/header.html"
+
+
 def test_autoindex_presentation_is_bundled():
     run_app_script(
         """
@@ -159,7 +171,7 @@ header = client.get("/static/autoindex/header.html")
 assert header.status_code == 200
 assert header.mimetype == "text/html"
 assert b'name="viewport"' in header.data
-assert b'<h1 id="directory-heading"' in header.data
+assert b'<h1 id="directory-heading">Media directory</h1>' in header.data
 for url in (
     "/static/autoindex/heading.js",
     "/static/css/homepage.min.css",

@@ -132,6 +132,11 @@ at `static/autoindex/header.html` alongside the existing Fradgify styles and
 navigation scripts. The fragment is scoped to the development media directory
 so its settings apply to the libraries beneath it.
 
+The fragment explicitly disables inherited `HTMLTable` formatting. Apache
+uses its native preformatted fancy index, which keeps rows compact and
+preserves the alignment of names, dates and sizes. The version-controlled
+HTML5 header uses the same base heading typography as the production listing.
+
 The installed CT 219 updater, managed in `fradgifai-ops`, validates the
 release fragment, including its `HeaderName` directive, stages the released
 HTML header for Apache's autoindex subrequest, and generates the root-owned
@@ -141,7 +146,9 @@ existing development access rules and read-only media mounts in place.
 Deployment runs `apache2ctl configtest`. The current CT 219 configuration
 passed this check and the music mount was confirmed read-only. After
 deployment, use a browser with development access to open `/media/` and a
-nested listing in each mounted library. Check that each heading identifies
-the current directory, that the Fradgify styles and navigation load, and that
-an existing media link opens. Roll back through managed provisioning by
+nested listing in each mounted library. At desktop and mobile widths, check
+that rows are compact, columns stay aligned, and long listings can scroll
+horizontally. Check that each heading identifies the current directory, that
+the Fradgify styles and navigation load, and that parent, sort and media links
+work. Roll back through managed provisioning by
 restoring the previous release and its media directory configuration.
