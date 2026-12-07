@@ -386,7 +386,7 @@ def test_two_sessions_keep_state_and_public_urls_separate(tmp_path, generated_li
 
             homepage = fetch(first_url, "/")
             assert b"/music/play/?path=Test%20album%20%26%20caf%C3%A9" in homepage
-            assert b"media/movies/Test%20movie" in homepage
+            assert b'href="media/movies/Test%20movie/"' in homepage
             assert b"Test album" not in fetch(second_url, "/")
             assert_log_response(
                 fetch(first_url, "/whereisluke"), first_log_title, second_log_title

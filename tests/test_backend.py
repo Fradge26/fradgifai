@@ -70,6 +70,15 @@ def test_catalog_rebuild_replaces_stale_entries(backend, library):
     }
 
 
+@pytest.mark.parametrize("page", ["/", "/static/js/add-navbar.js"])
+def test_homepage_media_directory_links(backend, page):
+    response = backend.get(page)
+    assert response.status_code == 200
+    for directory in ("movies", "tv", "music/complete", "sheets"):
+        assert f'href="/media/{directory}/"'.encode() in response.data
+        assert f'href="/media/{directory}"'.encode() not in response.data
+
+
 def test_homepage_orders_recent_complete_albums(backend, library):
     response = backend.get("/")
     assert response.status_code == 200
