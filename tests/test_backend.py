@@ -1,4 +1,5 @@
 import io
+import os
 import shutil
 from unittest.mock import Mock
 from urllib.parse import quote
@@ -120,6 +121,53 @@ def test_album_details_and_artwork(
     assert warm.json == details
     assert backend.get(art_url).data == artwork.data
     assert len(list((library / "generated/art").iterdir())) == 1
+
+
+def test_album_details_prefers_first_lowercase_track_metadata(backend, library, monkeypatch):
+    music_dir = library / "media/music/complete"
+    album_dir = music_dir / EMBEDDED_ALBUM
+    directory_order = ["01 TONE.MP3", "Écho.mp3", "02 Tone.mp3"]
+    shutil.copyfile(
+        music_dir / UPPERCASE_ALBUM / directory_order[0], album_dir / directory_order[0]
+    )
+    shutil.copyfile(
+        music_dir / FALLBACK_ALBUM / "01 Tone.mp3", album_dir / directory_order[2]
+    )
+
+    original_listdir = os.listdir
+    album_path = str(album_dir.resolve())
+
+    def listdir(path="."):
+        if path in (album_path, os.fsencode(album_path)):
+            if isinstance(path, bytes):
+                return [os.fsencode(name) for name in directory_order]
+            return directory_order.copy()
+        return original_listdir(path)
+
+    monkeypatch.setattr(os, "listdir", listdir)
+    response = album_response(backend, EMBEDDED_ALBUM)
+    assert response.status_code == 200
+    assert response.json["musicFiles"] == sorted(directory_order)
+    assert response.json["albumInfo"] == {
+        "artist": "Fixture soloist",
+        "album": "Embedded tones",
+    }
+    artwork = backend.get(response.json["albumArt"])
+    assert artwork.status_code == 200
+    assert artwork.mimetype == "image/jpeg"
+    with Image.open(io.BytesIO(artwork.data)) as image:
+        assert image.size == (16, 10)
+
+
+@pytest.mark.parametrize("directory_name", ["00.mp3", "00.MP3"])
+def test_album_details_ignores_mp3_directories(backend, library, directory_name):
+    album_dir = library / "media/music/complete" / FALLBACK_ALBUM
+    (album_dir / directory_name).mkdir()
+
+    response = album_response(backend, FALLBACK_ALBUM)
+    assert response.status_code == 200
+    assert response.json["musicFiles"] == ["01 Tone.mp3"]
+    assert set(response.json["trackDurations"]) == {"01 Tone.mp3"}
 
 
 @pytest.mark.parametrize("path", ["../downloading/Pending", "/outside-fixture", "bad\0path"])

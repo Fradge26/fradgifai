@@ -51,11 +51,14 @@ def get_album():
     try:
         # List all MP3 files in the specified directory
         try:
-            music_files = list_music_files(album_path)
+            track_candidates = list_music_files(album_path)
         except FileNotFoundError:
             return jsonify({'error': 'Album not found'}), 404
+        music_files = sorted(track_candidates)
         track_durations = get_track_durations(album_path, music_files)
-        metadata_track = next(f for f in os.listdir(album_path) if f.lower().endswith(".mp3"))
+        metadata_track = next((f for f in track_candidates if f.endswith(".mp3")), None)
+        if metadata_track is None:
+            metadata_track = next(iter(track_candidates))
         audio_file = File(os.path.join(album_path, metadata_track))
         album_art = get_album_art_path(album_path, audio_file)
         artist, album, year = get_audio_file_info(audio_file)
@@ -128,9 +131,12 @@ def get_album_list():
 def list_music_files(folder):
     filenames = os.listdir(folder.encode("utf-8"))
     out_files = [f.decode('utf-8').encode('utf-8', "surrogatepass").decode('utf-8') for f in filenames]
-    out_files = [f for f in out_files if f.lower().endswith(".mp3")]
+    out_files = [
+        f for f in out_files
+        if f.lower().endswith(".mp3") and os.path.isfile(os.path.join(folder, f))
+    ]
     logging.debug(f"out_files: {out_files}")
-    return sorted(out_files)
+    return out_files
 
 
 def get_track_durations(folder, filenames):
