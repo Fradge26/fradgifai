@@ -132,14 +132,16 @@ at `static/autoindex/header.html` alongside the existing Fradgify styles and
 navigation scripts. The fragment is scoped to the development media directory
 so its settings apply to the libraries beneath it.
 
-Managed provisioning in `fradgifai-ops` must include the release fragment in
-the existing CT 219 media directory configuration and allow `HeaderName` in
-the updater before deployment. Apache needs to resolve the header URI to the
-release's static file for its autoindex subrequest. Keep the existing
-development access rules and read-only media mounts in place.
+The installed CT 219 updater, managed in `fradgifai-ops`, validates the
+release fragment, including its `HeaderName` directive, stages the released
+HTML header for Apache's autoindex subrequest, and generates the root-owned
+Apache include for the existing media directory configuration. Keep the
+existing development access rules and read-only media mounts in place.
 
-Deployment runs `apache2ctl configtest`. After deployment, use a browser with
-development access to open `/media/` and a listing in each mounted library.
-Check that the Fradgify styles and navigation load, and open an existing media
-link. Roll back through managed provisioning by restoring the previous
-release and its media directory configuration.
+Deployment runs `apache2ctl configtest`. The current CT 219 configuration
+passed this check and the music mount was confirmed read-only. After
+deployment, use a browser with development access to open `/media/` and a
+nested listing in each mounted library. Check that each heading identifies
+the current directory, that the Fradgify styles and navigation load, and that
+an existing media link opens. Roll back through managed provisioning by
+restoring the previous release and its media directory configuration.

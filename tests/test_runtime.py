@@ -159,7 +159,9 @@ header = client.get("/static/autoindex/header.html")
 assert header.status_code == 200
 assert header.mimetype == "text/html"
 assert b'name="viewport"' in header.data
+assert b'<h1 id="directory-heading"' in header.data
 for url in (
+    "/static/autoindex/heading.js",
     "/static/css/homepage.min.css",
     "/static/css/autoindex.css",
     "/static/js/add-navbar.js",
