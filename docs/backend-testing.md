@@ -6,9 +6,7 @@ The versioned input is [the fixture generator](../tests/generate_fixtures.py). I
 
 The Flask test client exercises clean startup, the search page and its catalog, repeated rebuilds, homepage and track ordering, album metadata and artwork, invalid paths, missing media, log selection, and geolocation failures. The inherited runtime tests also exercise startup path overrides and isolation between live dev sessions. Browser playback and Cast are outside this backend baseline.
 
-| Strict expected failure | Follow-up |
-| --- | --- |
-| The catalog currently omits an album whose only track has an uppercase MP3 extension. | [#7](backlog.md#7-stabilise-album-details-artwork-and-name-handling) |
+The catalog regression test checks that albums with only lowercase, uppercase, or mixed-case MP3 extensions appear in the search catalog. Discovery retains the existing preference for lowercase MP3s as the source of album metadata.
 
 The album details regression tests check the original filename casing, track duration, album metadata, and default JPEG artwork for a direct request to an uppercase-only MP3 album. They also check that malformed tracks with case-variant extensions and track symlinks resolving outside the library are skipped while valid lowercase tracks remain available. If no tracks survive filtering, the endpoint returns HTTP 404 with `{"error": "No playable tracks found"}`.
 

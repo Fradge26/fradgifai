@@ -21,10 +21,6 @@ DEFAULT_ART = "/static/album-art/default_album_art.jpg"
 FAVICON_LINK = b'<link rel="icon" href="/static/icons/favicon.ico" type="image/x-icon">'
 
 
-class KnownAlbumDefect(AssertionError):
-    """Limit strict xfails to the observed issue #7 behavior."""
-
-
 def album_response(client, path):
     return client.get("/music/album/", query_string={"path": path})
 
@@ -251,15 +247,22 @@ def test_album_details_returns_not_found_when_no_tracks_survive_filtering(backen
     assert response.json == {"error": "No playable tracks found"}
 
 
-@pytest.mark.xfail(strict=True, raises=KnownAlbumDefect, reason="#7: uppercase MP3s are skipped")
-def test_catalog_selects_uppercase_mp3(backend, library):
+@pytest.mark.parametrize("extension", [".mp3", ".MP3", ".Mp3"])
+def test_catalog_selects_mp3_regardless_of_extension_case(backend, library, extension):
+    album_dir = library / "media/music/complete" / UPPERCASE_ALBUM
+    track = album_dir / "01 TONE.MP3"
+    if track.suffix != extension:
+        track.rename(track.with_suffix(extension))
+
     assert backend.get("/music/album_list").status_code == 200
-    entries = backend.get(CATALOG_URL).json["albums"]
-    paths = {entry["path"] for entry in entries}
-    assert FOLDER_ALBUM in paths
-    if paths == {FOLDER_ALBUM, EMBEDDED_ALBUM, FALLBACK_ALBUM}:
-        raise KnownAlbumDefect("Album containing only an uppercase extension omitted")
-    assert UPPERCASE_ALBUM in paths
+    response = backend.get(CATALOG_URL)
+    assert response.status_code == 200
+    assert {
+        "path": UPPERCASE_ALBUM,
+        "artist": "Fixture soloist",
+        "album": UPPERCASE_ALBUM,
+        "year": 2000,
+    } in response.json["albums"]
 
 
 @pytest.mark.parametrize(

@@ -230,17 +230,19 @@ def upper_first_word(word):
 
 
 def get_first_audio_file(directory):
-    audio_extensions = ('.mp3', '.wav', '.ogg', '.flac', '.aac')
-    audio_extensions = ['.mp3']
-    #for root, dirs, files in os.walk(directory):
-    for file in os.listdir(directory):
-        file_path = os.path.join(directory, file)
-        if os.path.isfile(file_path):
-            for ext in audio_extensions:
-                if file.endswith(ext):
-                    return file_path
-    else:
-        return None
+    case_variant = None
+    for filename in os.listdir(directory):
+        if not filename.lower().endswith(".mp3"):
+            continue
+        file_path = os.path.join(directory, filename)
+        if not os.path.isfile(file_path):
+            continue
+        # Keep using the same metadata track for albums already in the catalogue.
+        if filename.endswith(".mp3"):
+            return file_path
+        if case_variant is None:
+            case_variant = file_path
+    return case_variant
 
 
 
