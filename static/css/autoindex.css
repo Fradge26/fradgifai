@@ -6,15 +6,61 @@ body {
     overflow-x: hidden;
 }
 
-table {
-    width: 100%;
-    border-collapse: collapse;
+h1 {
+    margin: 8px 0;
+    padding-inline: 16px;
+    font-size: 18px;
+    font-weight: 400;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
 }
 
-table th, table td {
+#indexlist {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    line-height: 1.3;
+}
+
+#indexlist th, #indexlist td {
     text-align: left;
-    padding: 10px;
-    word-wrap: break-word;
+    padding: 2px 6px;
+}
+
+#indexlist .indexcolicon {
+    width: 1%;
+    padding-left: 16px;
+}
+
+#indexlist .indexcolicon img,
+body > pre img {
+    width: 16px;
+    height: 16px;
+    object-fit: contain;
+    vertical-align: middle;
+}
+
+#indexlist .indexcoldesc {
+    display: none;
+}
+
+#indexlist .indexcolname {
+    overflow-wrap: anywhere;
+}
+
+/* The development media listing uses Apache's preformatted output. */
+body > pre {
+    margin: 0;
+    padding-inline: 16px;
+    overflow-x: auto;
+    font-size: 13px;
+    line-height: 1.3;
+}
+
+@media (max-width: 480px) {
+    #indexlist th, #indexlist td {
+        padding-inline: 4px;
+    }
 }
 
 a {
