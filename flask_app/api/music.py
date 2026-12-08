@@ -55,17 +55,35 @@ def get_album():
         except FileNotFoundError:
             return jsonify({'error': 'Album not found'}), 404
         track_durations = {}
-        tracks = list(read_album_tracks(album_path, track_candidates))
-        if not tracks:
-            return jsonify({'error': 'No playable tracks found'}), 404
-
-        for filename, audio in tracks:
+        metadata_track = None
+        for filename in track_candidates:
+            try:
+                track_path = resolve_music_subpath(os.path.join(album_path, filename))
+            except ValueError:
+                continue
+            if not os.path.isfile(track_path):
+                continue
+            lowercase_extension = filename.endswith(".mp3")
+            try:
+                audio = File(track_path)
+            except (OSError, MutagenError):
+                if lowercase_extension:
+                    raise
+                continue
+            if audio is None and not lowercase_extension:
+                continue
             duration = getattr(getattr(audio, "info", None), "length", 0) or 0
             track_durations[filename] = round(duration, 3)
+            if metadata_track is None or (
+                lowercase_extension and not metadata_track.endswith(".mp3")
+            ):
+                metadata_track = filename
+                audio_file = audio
 
-        audio_file, tags = select_album_metadata(tracks)
+        if metadata_track is None:
+            return jsonify({'error': 'No playable tracks found'}), 404
         album_art = get_album_art_path(album_path, audio_file)
-        artist, album, _ = get_audio_file_info(audio_file, tags)
+        artist, album, year = get_audio_file_info(audio_file)
         album_info = {"artist": artist, "album": album}
         out_dict = {
             'musicFiles': sorted(track_durations),
@@ -103,9 +121,12 @@ def get_album_list():
             for dirname in dirnames:
                 current_dir = os.path.join(root_path, dirname)
                 # logging.debug(f"{current_dir=}")
-                metadata = get_catalog_album_metadata(current_dir)
-                if metadata is not None:
-                    artist, album, year = metadata
+                audio_file_path = get_first_audio_file(current_dir)
+                # logging.debug(f"{audio_file_path=}")
+                # logging.debug(f"os.path.isdir(folder) {os.path.isdir(os.path.join(MUSIC_FOLDER, folder))} {folder}")
+                if os.path.isdir(current_dir) and audio_file_path:
+                    audio_file = File(audio_file_path)
+                    artist, album, year = get_audio_file_info(audio_file)
                     rel_path = os.path.relpath(current_dir, MUSIC_DIR)
                     # logging.debug(f"{artist=}, {album=}, {year=}, {rel_path=}")
                     # album_dict[artist].append([album, os.path.join(MUSIC_FOLDER, dirname)])
@@ -155,7 +176,7 @@ def get_album_art_path(album_path, audio):
             img_rgb.save(album_art_filepath, "JPEG")
         return album_art_rel_filepath
 
-    for tag in audio.values() if audio is not None else ():
+    for tag in audio.values():
         if isinstance(tag, APIC):
             logging.debug("2")
             album_art_data = tag.data
@@ -168,74 +189,62 @@ def get_album_art_path(album_path, audio):
         return os.path.join(ALBUM_ART_DIR_URL, "default_album_art.jpg")
 
 
-def get_text_tag(audio, *keys):
+def get_audio_file_info(audio):
     if audio is not None:
-        for key in keys:
-            tag = audio.get(key)
-            values = getattr(tag, "text", tag)
-            if values and values[0]:
-                return values[0]
-    return None
+        # Extract artist and album, handle various file types by inspecting the tag names
+        if 'TPE2' in audio:  # For MP3 ID3 tags
+            artist = audio['TPE2'][0]
+        elif 'TPE1' in audio:  # For MP3 ID3 tags
+            artist = audio['TPE1'][0]
+        elif 'artist' in audio:
+            artist = audio['artist'][0]
+        else:
+            artist = 'Unknown Artist'
 
-
-def get_audio_file_info(audio, tags):
-    artist, album = tags
-    year = ''
-    if audio is not None:
+        if 'TALB' in audio:  # For MP3 ID3 tags
+            # logging.debug(f"TALB: {audio['TALB']}")
+            # logging.debug(f"TALB: {audio['TALB'][0]}")
+            album = audio['TALB'][0]
+        elif 'album' in audio:
+            album = audio['album'][0]
+        else:
+            album = 'Unknown Album'
         if "TDRC" in audio:
             year = audio.get("TDRC")[0].year
         elif "year" in audio:
             year = audio.get('year')[0]
         elif "date" in audio:
             year = audio.get('date')[0]
+        else:
+            year = ''
 
-    return (
-        upper_first_word(artist or 'Unknown Artist'),
-        upper_first_word(album or 'Unknown Album'),
-        year,
-    )
+    else:
+        artist = 'Unknown Artist'
+        album = 'Unknown Album'
+        year = ""
+    return upper_first_word(artist), upper_first_word(album), year
 
 
 def upper_first_word(word):
     return f"{word[0].upper()}{word[1:]}"
 
 
-def read_album_tracks(directory, filenames):
-    candidates = (name for name in filenames if name.lower().endswith(".mp3"))
-    for filename in sorted(candidates, key=lambda name: not name.endswith(".mp3")):
-        try:
-            track_path = resolve_music_subpath(os.path.join(directory, filename))
-        except ValueError:
-            continue
-        if not os.path.isfile(track_path):
-            continue
-        try:
-            audio = File(track_path)
-        except (OSError, MutagenError):
-            if filename.endswith(".mp3"):
-                raise
-            continue
-        if audio is not None or filename.endswith(".mp3"):
-            yield filename, audio
+def get_first_audio_file(directory):
+    audio_extensions = ('.mp3', '.wav', '.ogg', '.flac', '.aac')
+    audio_extensions = ['.mp3']
+    case_variant = None
+    #for root, dirs, files in os.walk(directory):
+    for file in os.listdir(directory):
+        file_path = os.path.join(directory, file)
+        if os.path.isfile(file_path):
+            for ext in audio_extensions:
+                if file.endswith(ext):
+                    return file_path
+                if case_variant is None and file.lower().endswith(ext):
+                    case_variant = file_path
+    return case_variant
 
 
-def select_album_metadata(tracks):
-    fallback = None
-    for _, audio in tracks:
-        tags = (
-            get_text_tag(audio, 'TPE2', 'TPE1', 'artist'),
-            get_text_tag(audio, 'TALB', 'album'),
-        )
-        if all(tags):
-            return audio, tags
-        if fallback is None:
-            fallback = audio, tags
-    return fallback
 
 
-def get_catalog_album_metadata(directory):
-    tracks = read_album_tracks(directory, os.listdir(directory))
-    selection = select_album_metadata(tracks)
-    if selection is not None:
-        return get_audio_file_info(*selection)
-    return None
+

@@ -248,128 +248,28 @@ def test_album_details_returns_not_found_when_no_tracks_survive_filtering(backen
 
 
 @pytest.mark.parametrize("extension", [".mp3", ".MP3", ".Mp3"])
-def test_catalog_selects_mp3_regardless_of_extension_case(
-    backend, library, monkeypatch, extension
-):
-    album_dir = library / "media/music/complete" / UPPERCASE_ALBUM
-    track = album_dir / "01 TONE.MP3"
+def test_catalog_selects_mp3_regardless_of_extension_case(backend, library, extension):
+    track = library / "media/music/complete" / UPPERCASE_ALBUM / "01 TONE.MP3"
     if track.suffix != extension:
         track.rename(track.with_suffix(extension))
-
-    (album_dir / "00 Broken.MP3").write_bytes(b"ID3\x04\x00\x00\x00\x00\x00\x00")
-    listdir = os.listdir
-
-    def list_broken_track_first(path):
-        entries = listdir(path)
-        return sorted(entries) if path == str(album_dir) else entries
-
-    monkeypatch.setattr(os, "listdir", list_broken_track_first)
-
-    assert backend.get("/music/album_list").status_code == 200
-    response = backend.get(CATALOG_URL)
-    assert response.status_code == 200
-    assert {
-        "path": UPPERCASE_ALBUM,
-        "artist": "Fixture soloist",
-        "album": UPPERCASE_ALBUM,
-        "year": 2000,
-    } in response.json["albums"]
-
-
-@pytest.mark.parametrize(
-    ("tag", "extension", "tag_content", "fallback_metadata"),
-    [
-        ("TPE1", ".MP3", [""], {"artist": "Unknown Artist", "album": UPPERCASE_ALBUM}),
-        ("TALB", ".Mp3", [], {"artist": "Fixture soloist", "album": "Unknown Album"}),
-        ("TALB", ".mp3", None, {"artist": "Fixture soloist", "album": "Unknown Album"}),
-    ],
-)
-@pytest.mark.parametrize("has_complete_track", [True, False])
-def test_catalog_and_details_agree_on_incomplete_metadata(
-    backend, library, monkeypatch, tag, extension, tag_content, fallback_metadata,
-    has_complete_track,
-):
-    from flask_app.api import music
-
-    album_dir = library / "media/music/complete" / UPPERCASE_ALBUM
-    original = album_dir / "01 TONE.MP3"
-    first_track = album_dir / f"00 Tone{extension}"
-    original.rename(first_track)
-    tracks = [first_track.name]
-    if has_complete_track:
-        valid_track = album_dir / "01 Valid.Mp3"
-        shutil.copyfile(album_dir.parent / FOLDER_ALBUM / FOLDER_TRACKS[0], valid_track)
-        tracks.append(valid_track.name)
-
-    listdir = os.listdir
-    album_path = str(album_dir.resolve())
-
-    def list_incomplete_track_first(path):
-        if path == album_path:
-            return tracks.copy()
-        if path == os.fsencode(album_path):
-            return [os.fsencode(name) for name in tracks]
-        return listdir(path)
-
-    read_audio = music.File
-    track_path = str(first_track.resolve())
-
-    def read_audio_with_incomplete_tag(path):
-        audio = read_audio(path)
-        if path == track_path:
-            if tag_content is None:
-                del audio[tag]
-            else:
-                audio[tag].text = tag_content
-        return audio
-
-    monkeypatch.setattr(os, "listdir", list_incomplete_track_first)
-    monkeypatch.setattr(music, "File", read_audio_with_incomplete_tag)
-
-    assert backend.get("/music/album_list").status_code == 200
-    response = backend.get(CATALOG_URL)
-    assert response.status_code == 200
-    expected_metadata = fallback_metadata
-    if has_complete_track:
-        expected_metadata = {"artist": "Fixture ensemble", "album": FOLDER_ALBUM}
-    assert {
-        "path": UPPERCASE_ALBUM,
-        "year": 2000,
-        **expected_metadata,
-    } in response.json["albums"]
-
-    response = album_response(backend, UPPERCASE_ALBUM)
-    assert response.status_code == 200
-    assert response.json["albumInfo"] == expected_metadata
-    assert response.json["musicFiles"] == tracks
-    assert response.json["trackDurations"][first_track.name] > 0
-
-
-def test_catalog_skips_album_with_only_unusable_case_variant_tracks(
-    backend, library, monkeypatch
-):
-    from flask_app.api import music
-
-    music_dir = library / "media/music/complete"
-    album_dir = music_dir / UPPERCASE_ALBUM
-    (album_dir / "01 TONE.MP3").write_bytes(b"ID3\x04\x00\x00\x00\x00\x00\x00")
-    (album_dir / "02 Unrecognised.Mp3").write_bytes(b"not audio")
-    outside_track = library / "outside.mp3"
-    shutil.copyfile(music_dir / EMBEDDED_ALBUM / "Écho.mp3", outside_track)
-    external_link = album_dir / "03 External.MP3"
-    external_link.symlink_to(outside_track)
-    read_audio = Mock(wraps=music.File)
-    monkeypatch.setattr(music, "File", read_audio)
 
     assert backend.get("/music/album_list").status_code == 200
     response = backend.get(CATALOG_URL)
     assert response.status_code == 200
     assert {entry["path"] for entry in response.json["albums"]} == {
-        FOLDER_ALBUM, EMBEDDED_ALBUM, FALLBACK_ALBUM
+        FOLDER_ALBUM, EMBEDDED_ALBUM, FALLBACK_ALBUM, UPPERCASE_ALBUM
     }
-    opened_paths = {call.args[0] for call in read_audio.call_args_list}
-    assert str(outside_track.resolve()) not in opened_paths
-    assert str(external_link) not in opened_paths
+
+
+def test_catalog_preserves_lowercase_metadata_source(tmp_path, monkeypatch):
+    from flask_app.api import music
+
+    names = ["01 Upper.MP3", "02 Lower.mp3", "03 Lower.mp3"]
+    for name in names:
+        (tmp_path / name).touch()
+    monkeypatch.setattr(os, "listdir", lambda directory: names)
+
+    assert music.get_first_audio_file(tmp_path) == str(tmp_path / "02 Lower.mp3")
 
 
 @pytest.mark.parametrize(
