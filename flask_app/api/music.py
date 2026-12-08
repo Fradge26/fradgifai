@@ -232,6 +232,7 @@ def upper_first_word(word):
 def get_first_audio_file(directory):
     audio_extensions = ('.mp3', '.wav', '.ogg', '.flac', '.aac')
     audio_extensions = ['.mp3']
+    case_variant = None
     #for root, dirs, files in os.walk(directory):
     for file in os.listdir(directory):
         file_path = os.path.join(directory, file)
@@ -239,8 +240,9 @@ def get_first_audio_file(directory):
             for ext in audio_extensions:
                 if file.endswith(ext):
                     return file_path
-    else:
-        return None
+                if case_variant is None and file.lower().endswith(ext):
+                    case_variant = file_path
+    return case_variant
 
 
 
