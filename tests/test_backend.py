@@ -276,34 +276,73 @@ def test_catalog_selects_mp3_regardless_of_extension_case(
     } in response.json["albums"]
 
 
-@pytest.mark.parametrize(("tag", "extension"), [("TPE1", ".MP3"), ("TALB", ".Mp3")])
-def test_catalog_rebuild_skips_case_variant_track_with_empty_metadata(
-    backend, library, monkeypatch, tag, extension
+@pytest.mark.parametrize(
+    ("tag", "extension", "tag_content", "fallback_metadata"),
+    [
+        ("TPE1", ".MP3", [""], {"artist": "Unknown Artist", "album": UPPERCASE_ALBUM}),
+        ("TALB", ".Mp3", [], {"artist": "Fixture soloist", "album": "Unknown Album"}),
+        ("TALB", ".mp3", None, {"artist": "Fixture soloist", "album": "Unknown Album"}),
+    ],
+)
+@pytest.mark.parametrize("has_complete_track", [True, False])
+def test_catalog_and_details_agree_on_incomplete_metadata(
+    backend, library, monkeypatch, tag, extension, tag_content, fallback_metadata,
+    has_complete_track,
 ):
     from flask_app.api import music
 
-    track = library / "media/music/complete" / UPPERCASE_ALBUM / "01 TONE.MP3"
-    if track.suffix != extension:
-        renamed = track.with_suffix(extension)
-        track.rename(renamed)
-        track = renamed
-    read_audio = music.File
-    track_path = str(track.resolve())
+    album_dir = library / "media/music/complete" / UPPERCASE_ALBUM
+    original = album_dir / "01 TONE.MP3"
+    first_track = album_dir / f"00 Tone{extension}"
+    original.rename(first_track)
+    tracks = [first_track.name]
+    if has_complete_track:
+        valid_track = album_dir / "01 Valid.Mp3"
+        shutil.copyfile(album_dir.parent / FOLDER_ALBUM / FOLDER_TRACKS[0], valid_track)
+        tracks.append(valid_track.name)
 
-    def read_audio_with_empty_tag(path):
+    listdir = os.listdir
+    album_path = str(album_dir.resolve())
+
+    def list_incomplete_track_first(path):
+        if path == album_path:
+            return tracks.copy()
+        if path == os.fsencode(album_path):
+            return [os.fsencode(name) for name in tracks]
+        return listdir(path)
+
+    read_audio = music.File
+    track_path = str(first_track.resolve())
+
+    def read_audio_with_incomplete_tag(path):
         audio = read_audio(path)
         if path == track_path:
-            audio[tag].text = [""]
+            if tag_content is None:
+                del audio[tag]
+            else:
+                audio[tag].text = tag_content
         return audio
 
-    monkeypatch.setattr(music, "File", read_audio_with_empty_tag)
+    monkeypatch.setattr(os, "listdir", list_incomplete_track_first)
+    monkeypatch.setattr(music, "File", read_audio_with_incomplete_tag)
 
     assert backend.get("/music/album_list").status_code == 200
     response = backend.get(CATALOG_URL)
     assert response.status_code == 200
-    assert {entry["path"] for entry in response.json["albums"]} == {
-        FOLDER_ALBUM, EMBEDDED_ALBUM, FALLBACK_ALBUM
-    }
+    expected_metadata = fallback_metadata
+    if has_complete_track:
+        expected_metadata = {"artist": "Fixture ensemble", "album": FOLDER_ALBUM}
+    assert {
+        "path": UPPERCASE_ALBUM,
+        "year": 2000,
+        **expected_metadata,
+    } in response.json["albums"]
+
+    response = album_response(backend, UPPERCASE_ALBUM)
+    assert response.status_code == 200
+    assert response.json["albumInfo"] == expected_metadata
+    assert response.json["musicFiles"] == tracks
+    assert response.json["trackDurations"][first_track.name] > 0
 
 
 def test_catalog_skips_album_with_only_unusable_case_variant_tracks(
