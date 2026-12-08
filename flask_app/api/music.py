@@ -121,12 +121,9 @@ def get_album_list():
             for dirname in dirnames:
                 current_dir = os.path.join(root_path, dirname)
                 # logging.debug(f"{current_dir=}")
-                audio_file_path = get_first_audio_file(current_dir)
-                # logging.debug(f"{audio_file_path=}")
-                # logging.debug(f"os.path.isdir(folder) {os.path.isdir(os.path.join(MUSIC_FOLDER, folder))} {folder}")
-                if os.path.isdir(current_dir) and audio_file_path:
-                    audio_file = File(audio_file_path)
-                    artist, album, year = get_audio_file_info(audio_file)
+                metadata = get_catalog_album_metadata(current_dir)
+                if metadata is not None:
+                    artist, album, year = metadata
                     rel_path = os.path.relpath(current_dir, MUSIC_DIR)
                     # logging.debug(f"{artist=}, {album=}, {year=}, {rel_path=}")
                     # album_dict[artist].append([album, os.path.join(MUSIC_FOLDER, dirname)])
@@ -229,20 +226,33 @@ def upper_first_word(word):
     return f"{word[0].upper()}{word[1:]}"
 
 
-def get_first_audio_file(directory):
-    case_variant = None
+def get_catalog_album_metadata(directory):
+    case_variants = []
     for filename in os.listdir(directory):
         if not filename.lower().endswith(".mp3"):
             continue
         file_path = os.path.join(directory, filename)
-        if not os.path.isfile(file_path):
-            continue
         # Keep using the same metadata track for albums already in the catalogue.
         if filename.endswith(".mp3"):
-            return file_path
-        if case_variant is None:
-            case_variant = file_path
-    return case_variant
+            if os.path.isfile(file_path):
+                return get_audio_file_info(File(file_path))
+        else:
+            case_variants.append(file_path)
+
+    for file_path in case_variants:
+        try:
+            track_path = resolve_music_subpath(file_path)
+        except ValueError:
+            continue
+        if not os.path.isfile(track_path):
+            continue
+        try:
+            audio_file = File(track_path)
+        except (OSError, MutagenError):
+            continue
+        if audio_file is not None:
+            return get_audio_file_info(audio_file)
+    return None
 
 
 

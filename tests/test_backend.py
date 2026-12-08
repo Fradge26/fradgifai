@@ -248,11 +248,22 @@ def test_album_details_returns_not_found_when_no_tracks_survive_filtering(backen
 
 
 @pytest.mark.parametrize("extension", [".mp3", ".MP3", ".Mp3"])
-def test_catalog_selects_mp3_regardless_of_extension_case(backend, library, extension):
+def test_catalog_selects_mp3_regardless_of_extension_case(
+    backend, library, monkeypatch, extension
+):
     album_dir = library / "media/music/complete" / UPPERCASE_ALBUM
     track = album_dir / "01 TONE.MP3"
     if track.suffix != extension:
         track.rename(track.with_suffix(extension))
+
+    (album_dir / "00 Broken.MP3").write_bytes(b"ID3\x04\x00\x00\x00\x00\x00\x00")
+    listdir = os.listdir
+
+    def list_broken_track_first(path):
+        entries = listdir(path)
+        return sorted(entries) if path == str(album_dir) else entries
+
+    monkeypatch.setattr(os, "listdir", list_broken_track_first)
 
     assert backend.get("/music/album_list").status_code == 200
     response = backend.get(CATALOG_URL)
@@ -263,6 +274,33 @@ def test_catalog_selects_mp3_regardless_of_extension_case(backend, library, exte
         "album": UPPERCASE_ALBUM,
         "year": 2000,
     } in response.json["albums"]
+
+
+def test_catalog_skips_album_with_only_unusable_case_variant_tracks(
+    backend, library, monkeypatch
+):
+    from flask_app.api import music
+
+    music_dir = library / "media/music/complete"
+    album_dir = music_dir / UPPERCASE_ALBUM
+    (album_dir / "01 TONE.MP3").write_bytes(b"ID3\x04\x00\x00\x00\x00\x00\x00")
+    (album_dir / "02 Unrecognised.Mp3").write_bytes(b"not audio")
+    outside_track = library / "outside.mp3"
+    shutil.copyfile(music_dir / EMBEDDED_ALBUM / "Écho.mp3", outside_track)
+    external_link = album_dir / "03 External.MP3"
+    external_link.symlink_to(outside_track)
+    read_audio = Mock(wraps=music.File)
+    monkeypatch.setattr(music, "File", read_audio)
+
+    assert backend.get("/music/album_list").status_code == 200
+    response = backend.get(CATALOG_URL)
+    assert response.status_code == 200
+    assert {entry["path"] for entry in response.json["albums"]} == {
+        FOLDER_ALBUM, EMBEDDED_ALBUM, FALLBACK_ALBUM
+    }
+    opened_paths = {call.args[0] for call in read_audio.call_args_list}
+    assert str(outside_track.resolve()) not in opened_paths
+    assert str(external_link) not in opened_paths
 
 
 @pytest.mark.parametrize(
