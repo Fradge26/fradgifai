@@ -149,15 +149,17 @@ with app.test_client() as client:
     assert not list(target.iterdir())
 
 
-def test_autoindex_uses_compact_fancy_indexing():
+def test_autoindex_uses_compact_html_table():
     fragment = APP_ROOT / "apache/fradgifai-dev-media.conf"
     directives = dict(line.split(maxsplit=1) for line in fragment.read_text().splitlines())
     options = directives["IndexOptions"].split()
 
+    assert "+Charset=UTF-8" in options
     assert "+FancyIndexing" in options
-    assert "-HTMLTable" in options
-    assert "+HTMLTable" not in options
+    assert "+HTMLTable" in options
+    assert "-HTMLTable" not in options
     assert "+SuppressHTMLPreamble" in options
+    assert directives["IndexStyleSheet"] == "/static/css/autoindex.css"
     assert directives["HeaderName"] == "/static/autoindex/header.html"
 
 
