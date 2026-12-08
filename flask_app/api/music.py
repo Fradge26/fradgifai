@@ -251,7 +251,11 @@ def get_catalog_album_metadata(directory):
         except (OSError, MutagenError):
             continue
         if audio_file is not None:
-            return get_audio_file_info(audio_file)
+            try:
+                return get_audio_file_info(audio_file)
+            except IndexError:
+                # Empty metadata can fail during tag extraction or capitalisation.
+                continue
     return None
 
 

@@ -276,6 +276,36 @@ def test_catalog_selects_mp3_regardless_of_extension_case(
     } in response.json["albums"]
 
 
+@pytest.mark.parametrize(("tag", "extension"), [("TPE1", ".MP3"), ("TALB", ".Mp3")])
+def test_catalog_rebuild_skips_case_variant_track_with_empty_metadata(
+    backend, library, monkeypatch, tag, extension
+):
+    from flask_app.api import music
+
+    track = library / "media/music/complete" / UPPERCASE_ALBUM / "01 TONE.MP3"
+    if track.suffix != extension:
+        renamed = track.with_suffix(extension)
+        track.rename(renamed)
+        track = renamed
+    read_audio = music.File
+    track_path = str(track.resolve())
+
+    def read_audio_with_empty_tag(path):
+        audio = read_audio(path)
+        if path == track_path:
+            audio[tag].text = [""]
+        return audio
+
+    monkeypatch.setattr(music, "File", read_audio_with_empty_tag)
+
+    assert backend.get("/music/album_list").status_code == 200
+    response = backend.get(CATALOG_URL)
+    assert response.status_code == 200
+    assert {entry["path"] for entry in response.json["albums"]} == {
+        FOLDER_ALBUM, EMBEDDED_ALBUM, FALLBACK_ALBUM
+    }
+
+
 def test_catalog_skips_album_with_only_unusable_case_variant_tracks(
     backend, library, monkeypatch
 ):
