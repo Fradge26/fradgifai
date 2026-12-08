@@ -18,6 +18,7 @@ from generate_fixtures import (
 
 CATALOG_URL = "/static/json/albums.json"
 DEFAULT_ART = "/static/album-art/default_album_art.jpg"
+FAVICON_LINK = b'<link rel="icon" href="/static/icons/favicon.ico" type="image/x-icon">'
 
 
 class KnownAlbumDefect(AssertionError):
@@ -39,6 +40,17 @@ def test_clean_bootstrap(backend, tmp_path):
 
     assert backend.get("/music/album_list").status_code == 200
     assert backend.get(CATALOG_URL).json == {"albums": []}
+
+
+@pytest.mark.parametrize(
+    "page",
+    ["/", "/music/play/", "/music/search", "/report", "/whereisluke", "/static/autoindex/header.html"],
+)
+def test_page_links_to_existing_favicon(backend, page):
+    response = backend.get(page)
+    assert response.status_code == 200
+    assert response.data.count(FAVICON_LINK) == 1
+    assert backend.get("/static/icons/favicon.ico").status_code == 200
 
 
 def test_catalog_rebuild_replaces_stale_entries(backend, library):
@@ -270,6 +282,7 @@ def test_selects_latest_matching_log(backend, library, monkeypatch, removed_logs
     assert response.status_code == 200
     assert f"Buzzcocks {title}.mp4".encode() in response.data
     assert b"Fixture City" in response.data
+    assert response.data.count(FAVICON_LINK) == 1
     lookup.assert_called_once_with(f"https://ipinfo.io/{address}/geo", timeout=2)
 
 
