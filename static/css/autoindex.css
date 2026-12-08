@@ -28,13 +28,18 @@ body {
 }
 
 #indexlist .indexcolicon {
-    width: 1%;
+    /* Reserve the icon width in addition to the cell padding. */
+    box-sizing: content-box;
+    width: 16px;
+    min-width: 16px;
     padding-inline: 16px 4px;
 }
 
 #indexlist .indexcolicon img {
     width: 16px;
     height: 16px;
+    /* Bulma's responsive image cap can shrink icons in narrow table cells. */
+    max-width: none;
     object-fit: contain;
     vertical-align: middle;
 }

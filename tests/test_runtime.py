@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -161,6 +162,18 @@ def test_autoindex_uses_compact_html_table():
     assert "+SuppressHTMLPreamble" in options
     assert directives["IndexStyleSheet"] == "/static/css/autoindex.css"
     assert directives["HeaderName"] == "/static/autoindex/header.html"
+
+
+def test_autoindex_reserves_space_for_icons():
+    css = (APP_ROOT / "static/css/autoindex.css").read_text()
+    cell = re.search(r"#indexlist \.indexcolicon\s*\{([^}]*)\}", css)
+    icon = re.search(r"#indexlist \.indexcolicon img\s*\{([^}]*)\}", css)
+
+    assert cell is not None
+    assert icon is not None
+    assert "box-sizing: content-box;" in cell[1]
+    assert "min-width: 16px;" in cell[1]
+    assert "max-width: none;" in icon[1]
 
 
 def test_autoindex_presentation_is_bundled():
