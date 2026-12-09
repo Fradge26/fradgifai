@@ -12,6 +12,7 @@
 }
 
 .video-player-container {
+    --video-gutter: 0.5rem;
     display: flex;
     flex: 1;
     flex-direction: column;
@@ -21,20 +22,32 @@
 }
 
 .video-player-container header {
+    display: flex;
+    flex-wrap: wrap;
     flex: none;
-    padding: 0.25rem 0.5rem;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    padding: 0.25rem var(--video-gutter);
+    text-align: left;
 }
 
 .video-player-container h1 {
+    min-width: 0;
     font-size: 1.125rem;
     line-height: 1.2;
+}
+
+#video-player-choice:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    max-width: 100%;
 }
 
 #video-player-choice select {
     color-scheme: dark;
     font: inherit;
-    max-width: 100%;
-    margin: 0 0.5rem 0 0.25rem;
+    min-width: 0;
 }
 
 #video-playback {
@@ -42,6 +55,7 @@
     flex: 1;
     place-items: center;
     container-type: size;
+    margin: 0 var(--video-gutter) var(--video-gutter);
     /* Keep room for playback controls when the page header fills a short viewport. */
     min-height: 6rem;
 }
