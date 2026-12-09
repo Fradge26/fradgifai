@@ -16,7 +16,7 @@ def generated_library(tmp_path_factory):
 def backend(tmp_path, monkeypatch):
     from flask_app import main, paths, pdf, video
     from flask_app.api import music
-    from flask_app.home import find_luke, home_route
+    from flask_app.home import home_route
 
     media = tmp_path / "media"
     catalog = tmp_path / "generated/catalog/albums.json"
@@ -25,7 +25,6 @@ def backend(tmp_path, monkeypatch):
     monkeypatch.setattr(video, "MEDIA_DIR", media)
     monkeypatch.setattr(pdf, "MEDIA_DIR", media)
     monkeypatch.setattr(music, "MUSIC_DIR", media / "music/complete")
-    monkeypatch.setattr(find_luke, "APACHE_LOG_DIR", tmp_path / "logs")
     monkeypatch.setattr(paths, "ALBUMS_JSON_PATH", catalog)
     monkeypatch.setattr(paths, "catalog_override", str(catalog))
     monkeypatch.setattr(main, "catalog_override", str(catalog))

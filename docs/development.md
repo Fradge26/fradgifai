@@ -39,7 +39,7 @@ The Ruff commands cover the full checkout. At the issue #1 baseline, `develop` r
 
 ### Isolated sessions
 
-Start `uv run --locked python -m flask_app.dev_session` in each of two terminals. Each process prints its scratch directory and an OS-assigned loopback port. Put synthetic media under the printed directory's `media/` and only scratch Apache logs under `logs/`. For example, place synthetic MP3s under `media/music/complete/Example Album/`, visit `/music/album_list` to rebuild, then open `/music/search` on that session's address. Logs may be left empty. The process uses its own catalog and artwork cache, even when path overrides are inherited from the terminal.
+Start `uv run --locked python -m flask_app.dev_session` in each of two terminals. Each process prints its scratch directory and an OS-assigned loopback port. Put synthetic media under the printed directory's `media/`. For example, place synthetic MP3s under `media/music/complete/Example Album/`, visit `/music/album_list` to rebuild, then open `/music/search` on that session's address. The process uses its own catalog and artwork cache, even when path overrides are inherited from the terminal.
 
 Stop each process with Ctrl+C or SIGTERM. Normal shutdown removes its scratch directory and releases its port. If abruptly killed, remove the specific printed scratch directory after confirming the process has exited. The worktree's `.venv` and uv's dependency cache can be reused. Remove the worktree's `.venv` to reset the environment.
 
@@ -49,11 +49,11 @@ The session launcher isolates application state by creating fresh paths. Process
 
 | Component | Source and serving contract |
 | --- | --- |
-| Python runtime | PyPI packages declared in `pyproject.toml`. Flask provides WSGI and Jinja rendering, Mutagen reads tags and durations, Pillow processes JPEGs and Requests supports the inherited IPinfo integration. Ruff and pytest are development tools. |
+| Python runtime | PyPI packages declared in `pyproject.toml`. Flask provides WSGI and Jinja rendering, Mutagen reads tags and durations and Pillow processes JPEGs. Ruff and pytest are development tools. |
 | HTML and application frontend | `flask_app/templates/`, first-party scripts in `static/js/`, styles in `static/css/`, and checked-in images and icons under `static/`. Flask serves public assets at `/static/`. |
-| Vendored browser assets | Howler 2.2.3, jQuery 3.7.1, DataTables 2.1.8 and Leaflet 1.9.4, including their checked-in CSS and Leaflet marker images. Versions come from the vendored files. |
+| Vendored browser assets | Howler 2.2.3, jQuery 3.7.1 and DataTables 2.1.8, including the checked-in DataTables CSS. Versions come from the vendored files. |
 | Stylesheet sources | `scss/homepage.scss` depends on Sass and Bulma. Serve the checked-in CSS directly. The Sass and Bulma versions used to regenerate it remain unspecified. |
-| Remote browser resources | Google Cast sender script and OpenStreetMap tiles load from external hosts on the pages that use them. |
+| Remote browser resources | The music player loads the Google Cast sender script from an external host. |
 | State and media | See the path table below. Apache historically served the media and directory listings under `/media/`. The session launcher serves Flask routes, catalog and artwork. Browser playback still needs a same-origin local media server. |
 
 Paths are read when the app imports. Use absolute overrides for direct Flask or WSGI launches. Relative overrides resolve against the launch directory. Without an override, the app uses these inherited disk locations.
@@ -63,7 +63,6 @@ Paths are read when the app imports. Use absolute overrides for direct Flask or 
 | `FRADGIFAI_MEDIA_DIR` | `media/` | Homepage links retain the `media/` prefix. Music stays under `music/complete/` within the root. Configure the HTTP media server for the same media root. |
 | `FRADGIFAI_CATALOG_PATH` | `static/json/albums.json` | Flask serves the configured file at `/static/json/albums.json`. |
 | `FRADGIFAI_ART_DIR` | `static/album-art/` | Flask serves generated JPEGs at `/static/album-art/<name>.jpg`. The bundled default artwork keeps its existing URL. |
-| `FRADGIFAI_LOG_DIR` | `/var/log/apache2/` | The inherited location route reads access logs here. Use synthetic logs in development. |
 
 Set paths before startup and use a fresh process for each configuration. The default catalog supports operator-managed file and directory symlinks. Reads and rebuilds use the same resolved target, and an existing target must be a regular file. An explicit catalog override must have a symlink-free path. Flask returns 404 when reading an invalid catalog path and 500 when asked to rebuild it.
 
@@ -77,9 +76,9 @@ Use versioned Ubuntu 26.04 LTS VM images for agent sessions and build verificati
 | --- | --- |
 | Work isolation | One Git worktree per ticket and unique scratch paths, loopback ports and browser contexts per run within the agent VMs. Build from a read-only source snapshot. Provide idempotent setup and scoped cleanup. Verify simultaneous runs cannot read or overwrite each other's state. Application LXCs run under an unprivileged container mapping and dedicated service identities, with independently scoped writable state and read-only source media where required. |
 | Media fixtures | Use pinned FFmpeg to generate short distinguishable MP3 tones with deterministic ID3 tags. Add Unicode, spaces, URL metacharacters permitted by the host, duplicate names across albums, missing/invalid tags, multi-disc folders, first-folder JPEG, embedded art and corrupt media. Generate small images and dummy movie, TV and sheet entries. Standard fixture sizes should support fast smoke tests and separately configurable benchmark runs. |
-| Disposable state | Per test or run, supply a temporary media root, catalog, artwork cache and synthetic logs. Use the configurable paths above for characterization and regression tests. No database service is needed today. If an approved ticket introduces a database, add isolated per-run instances or temporary DB files using the production engine/version where relevant, seed through migrations and verify clean reset and upgrade from a previous schema. |
+| Disposable state | Per test or run, supply a temporary media root, catalog and artwork cache. Use the configurable paths above for characterization and regression tests. No database service is needed today. If an approved ticket introduces a database, add isolated per-run instances or temporary DB files using the production engine/version where relevant, seed through migrations and verify clean reset and upgrade from a previous schema. |
 | HTTP parity | Use a loopback-only Apache frontend for browser checks, with the Flask app and `/media/` on the same origin. Verify Range handling, media MIME types, encoded paths and errors across both components. Cover autoindex only if the owner retains it. |
-| External services | Deny external egress during tests after dependency bootstrap. Mock IPinfo success, timeout, malformed responses and missing data. Provide synthetic current and rotated logs. Block the Cast loader during browser playback checks and fulfill map tile requests locally if needed. Fresh browser contexts and blocked service workers make routing interception predictable. [Playwright network interception](https://playwright.dev/python/docs/network) |
+| External services | Deny external egress during tests after dependency bootstrap. Block the Cast loader during browser playback checks. Fresh browser contexts and blocked service workers make routing interception predictable. [Playwright network interception](https://playwright.dev/python/docs/network) |
 | Dependencies and builds | Pin the uv version and interpreter patch version used by each build. Resolve direct and transitive dependencies through `uv.lock` and use `uv sync --locked` for setup and `uv sync --locked --no-dev` for the runtime environment. Record Ubuntu image and system package inputs, including FFmpeg and Chromium libraries, and the matching Chromium revision. Inventory vendored assets. Build a versioned artifact from a clean commit with an inventory and digest. Compare builds from identical inputs and record any provenance-only differences. Keep generated catalog, caches, logs, media and dev credentials out of artifacts. [uv locking and syncing](https://docs.astral.sh/uv/concepts/projects/sync/) |
 
 ## WSGI hosting evaluation
@@ -109,7 +108,7 @@ Use the branch workflow in [AGENTS.md](../AGENTS.md). A PR check builds and test
 | Build and provenance | Artifact produced in an unprivileged environment, digest and source commit recorded, contents exclude private or generated state. Checks secret-scan the artifact and review actionable dependency findings. |
 | Operational smoke | App startup, ready response, synthetic rebuild and search, album details and playback over same-origin HTTP including Range handling. Failed checks keep the artifact ineligible. |
 | Legacy Mode | Once introduced, both modes are reachable through a visible switch. Verify local preference, protected legacy browse-to-play behavior and gateway parity. Record product-owner approval for non-essential legacy UX changes. |
-| Security | The ops-controlled [anonymous access gateway](access-policy.md) protects Flask routes, catalogs, artwork and direct media, with no origin bypass. Verify challenge replay protection, cookie expiry, abuse limits and separate owner administration. Keep rebuild restricted and resource-bounded and disable legacy location disclosure. Catalog rendering handles untrusted values, path containment and symlink policy are consistent, and diagnostics omit credentials and individual listening activity. |
+| Security | The ops-controlled [anonymous access gateway](access-policy.md) protects Flask routes, catalogs, artwork and direct media, with no origin bypass. Verify challenge replay protection, cookie expiry, abuse limits and separate owner administration. Keep rebuild restricted and resource-bounded. Catalog rendering handles untrusted values, path containment and symlink policy are consistent, and diagnostics omit credentials and individual listening activity. |
 | Exceptions and rollback | Known functional issues have a tracked scope and visible release note. The consumer can retain or restore a previous eligible artifact. Ops owns delivery, health verification in target environments and rollback. |
 
 Anonymous entry, abuse mitigation and protected browser playback are required for nightly and stable eligibility. Cast availability, device testing and signed media URLs are optional and do not influence gateway policy or release eligibility.
@@ -119,7 +118,7 @@ Keep build CI separate from deployment. Third-party CI actions, if introduced, s
 ## Product-owner decisions
 
 1. Which challenge settings, cookie lifetimes, bandwidth and request limits, retention windows and owner authentication mechanism should ops configure? See the [anonymous access proposal](access-policy.md).
-2. Should Movies, TV, Sheets and the report placeholder be retained? The hosted location lookup is excluded under the proposed privacy policy. What moderation and vote handling should anonymous feedback use?
+2. Should Movies, TV and Sheets be retained? What moderation and vote handling should anonymous feedback use?
 3. Which user-facing browsers and media layouts are in scope beyond the automated Chromium reference? Confirm expected scale, filename/encoding requirements and browser playback semantics.
 4. Which trusted signal authorises work on an issue, how should disputes or high-risk changes be reviewed, and who records approval of a stable release?
 5. What artifact and provenance contract can the external consumer accept? Which readiness checks, functional exceptions, security thresholds and rollback expectations apply to each channel?

@@ -27,7 +27,6 @@ ALBUMS_JSON_PATH = (
 DEFAULT_ALBUM_ART_DIR = STATIC_DIR / "album-art"
 ALBUM_ART_DIR = configured_path("FRADGIFAI_ART_DIR", DEFAULT_ALBUM_ART_DIR)
 ALBUM_ART_DIR_URL = "/static/album-art"
-APACHE_LOG_DIR = configured_path("FRADGIFAI_LOG_DIR", Path("/var/log/apache2"))
 
 
 def catalog_file():

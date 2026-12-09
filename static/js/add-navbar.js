@@ -30,14 +30,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
                 <a class="navbar-item" href="/media/sheets/">Sheet Music</a>
             </div>
-            <div class="navbar-end">
-                <div class="navbar-item">
-                    <div class="buttons">
-                        <a class="button is-primary" href="/whereisluke">Where is Luke?</a>
-                        <a class="button is-light" href="/report" target="_blank">Traffic Dashboard</a>
-                    </div>
-                </div>
-            </div>
         </div>
     `;
 

@@ -8,4 +8,3 @@ home_bp = Blueprint(
 
 # Import the routes related to the homepage
 from . import home_route
-from . import find_luke

@@ -49,11 +49,6 @@ def homepage():
     return Response(html_content.encode('utf-8', 'surrogateescape'), mimetype='text/html')
 
 
-@home_bp.route('/report')
-def report():
-    return render_template('report.html')
-
-
 def quote_apache(path: str) -> str:
     """
     Quote a filesystem path so that it matches Apache autoindex hrefs.

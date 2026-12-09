@@ -20,20 +20,17 @@ PATH_OVERRIDES = (
     "FRADGIFAI_MEDIA_DIR",
     "FRADGIFAI_CATALOG_PATH",
     "FRADGIFAI_ART_DIR",
-    "FRADGIFAI_LOG_DIR",
 )
 
 
 def test_inherited_paths():
     run_app_script(
         """
-from pathlib import Path
 from flask_app import paths
 
 assert paths.MEDIA_DIR == paths.APP_ROOT / "media"
 assert paths.ALBUMS_JSON_PATH == paths.APP_ROOT / "static/json/albums.json"
 assert paths.ALBUM_ART_DIR == paths.APP_ROOT / "static/album-art"
-assert paths.APACHE_LOG_DIR == Path("/var/log/apache2")
 """,
     )
 
@@ -314,30 +311,12 @@ with app.test_client() as client:
     )
 
 
-LOCATION_STUB = """
-from unittest.mock import Mock, patch
-
-location = Mock(status_code=200)
-location.json.return_value = {"loc": "51.5,-0.1", "city": "Fixture City", "country": "GB"}
-"""
-
-
 @contextmanager
 def session(tmp_path, name):
     output = tmp_path / name
     with output.open("w") as log:
         process = subprocess.Popen(
-            [
-                sys.executable,
-                "-c",
-                LOCATION_STUB
-                + """
-from runpy import run_module
-
-with patch("requests.get", return_value=location):
-    run_module("flask_app.dev_session", run_name="__main__")
-""",
-            ],
+            [sys.executable, "-m", "flask_app.dev_session"],
             stdout=log,
             stderr=subprocess.STDOUT,
             cwd=APP_ROOT,
@@ -373,43 +352,6 @@ def fetch(base, path):
         return response.read()
 
 
-def write_log(root, filename, address):
-    (root / "logs/access.log").write_text(
-        f"{address} - - [01/Jan/2000:00:00:00 +0000] "
-        f'"GET /media/{filename} HTTP/1.1" 200 123\n'
-    )
-
-
-def assert_log_response(page, expected, other):
-    assert expected in page
-    assert other not in page
-    assert b"Fixture City" in page
-
-
-def test_log_override_reads_each_configured_scratch_directory(tmp_path):
-    for session_name in ("First", "Second"):
-        root = tmp_path / session_name
-        (root / "logs").mkdir(parents=True)
-        write_log(root, f"Buzzcocks%20{session_name}%20Session.mp4", "192.0.2.1")
-
-    for session_name, other_name in (("First", "Second"), ("Second", "First")):
-        run_app_script(
-            LOCATION_STUB
-            + f"""
-from flask_app.main import app
-
-with patch("requests.get", return_value=location) as lookup, app.test_client() as client:
-    response = client.get("/whereisluke")
-    assert response.status_code == 200
-    assert b"Buzzcocks {session_name} Session.mp4" in response.data
-    assert b"Buzzcocks {other_name} Session.mp4" not in response.data
-    assert b"Fixture City" in response.data
-    lookup.assert_called_once_with("https://ipinfo.io/192.0.2.1/geo", timeout=2)
-""",
-            FRADGIFAI_LOG_DIR=tmp_path / session_name / "logs",
-        )
-
-
 def test_two_sessions_keep_state_and_public_urls_separate(tmp_path, generated_library):
     with session(tmp_path, "first.log") as (first_root, first_url):
         with session(tmp_path, "second.log") as (second_root, second_url):
@@ -425,22 +367,10 @@ def test_two_sessions_keep_state_and_public_urls_separate(tmp_path, generated_li
             movie = first_root / "media/movies/Test movie"
             movie.mkdir(parents=True)
             (movie / "fixture.mp4").touch()
-            first_log_title = b"Buzzcocks First Session.mp4"
-            second_log_title = b"Buzzcocks Second Session.mp4"
-            write_log(first_root, "Buzzcocks%20First%20Session.mp4", "192.0.2.1")
-            write_log(second_root, "Buzzcocks%20Second%20Session.mp4", "192.0.2.2")
-
             homepage = fetch(first_url, "/")
             assert b"/music/play/?path=Test%20album%20%26%20caf%C3%A9" in homepage
             assert b'href="media/movies/Test%20movie/"' in homepage
             assert b"Test album" not in fetch(second_url, "/")
-            assert_log_response(
-                fetch(first_url, "/whereisluke"), first_log_title, second_log_title
-            )
-            assert_log_response(
-                fetch(second_url, "/whereisluke"), second_log_title, first_log_title
-            )
-
             catalog_url = "/static/json/albums.json"
             fetch(first_url, "/music/album_list")
             with pytest.raises(HTTPError) as missing:
