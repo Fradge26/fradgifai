@@ -6,7 +6,7 @@ There is no database, ORM, SQL, migration system, account store or persistent pl
 
 | Data | Shape and lifecycle |
 | --- | --- |
-| Source media | Files grouped into folders below `media/`. Music indexing and playback use `media/music/complete/`. Music tracks are selected by lowercase `.mp3` suffix. |
+| Source media | Files grouped into folders below `media/`. Music indexing and playback use `media/music/complete/`. Music tracks are selected by case-insensitive `.mp3` suffix. |
 | Search catalog | `static/json/albums.json` holds `{"albums":[{"artist": "...", "album": "...", "year": 2024, "path": "..."}]}`. Year can also be a tag string or an empty string. Path is relative to the music root, currently written with native OS separators. Search downloads all rows and filters and sorts client-side. |
 | Album details | `musicFiles` is a lexically sorted array of filenames, `trackDurations` maps filenames to seconds to three decimal places, `albumArt` is a URL, and `albumInfo` carries `artist` and `album`. Details are computed on every request. |
 | Artwork | Generated filename is the first 12 hex characters of SHA-256 of the absolute album directory with a JPEG suffix. A pre-existing cached file wins. The first folder JPEG is resized to 400×400. An embedded ID3 APIC image is converted to JPEG at source dimensions. If no image is detected, use the tracked fallback where tag parsing permits it. |
@@ -20,6 +20,14 @@ There is no database, ORM, SQL, migration system, account store or persistent pl
 4. `/music/album/` resolves the requested directory with `realpath` and `commonpath`, lists tracks and parses each duration with Mutagen. It parses the first enumerated MP3 again for album metadata and artwork. The containment check applies to the requested directory. Individual tracks and artwork have no equivalent containment check. Broad exceptions return raw exception strings and HTTP 500.
 
 ## Playback flow
+
+The Music Directory autoindex sends child-directory links through
+`/music/open/?path=…`, with `path` relative to `media/music/complete/`.
+The route checks direct tracks with the same discovery logic as album details.
+It redirects to the existing player when tracks are available and to the
+original Apache listing otherwise. Use **Browse directory** in the player to
+reach the listing and its individual files. Parent and file links in the
+autoindex still navigate directly.
 
 The homepage, directory listings and both players insert the shared navbar as
 the first element in the body. The body uses normal document flow, and

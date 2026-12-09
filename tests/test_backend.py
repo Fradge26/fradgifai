@@ -325,3 +325,46 @@ def test_missing_logs_do_not_call_location_service(backend, monkeypatch):
     assert response.status_code == 200
     assert b"Luke is lost" in response.data
     lookup.assert_not_called()
+
+
+@pytest.mark.parametrize("path", [FOLDER_ALBUM, EMBEDDED_ALBUM, UPPERCASE_ALBUM])
+def test_open_music_directory_uses_existing_player(backend, library, path):
+    response = backend.get("/music/open/", query_string={"path": path})
+    assert response.status_code == 302
+    assert response.location.startswith("/music/play/?")
+    assert not (library / "generated").exists()
+
+    player = backend.get(response.location)
+    assert player.status_code == 200
+    directory_url = f"/media/music/complete/{quote(path)}/"
+    assert f'href="{directory_url}">Browse directory</a>'.encode() in player.data
+    assert album_response(backend, path).json["musicFiles"]
+
+
+@pytest.mark.parametrize("path", [".", "Collection", "Missing & empty"])
+def test_open_music_directory_falls_back_to_direct_listing(backend, library, path):
+    response = backend.get("/music/open/", query_string={"path": path})
+    assert response.status_code == 302
+    suffix = "" if path == "." else quote(path) + "/"
+    assert response.location == f"/media/music/complete/{suffix}"
+
+
+def test_open_music_directory_ignores_nonplayable_entries(backend, library):
+    album = library / "media/music/complete" / "Other media"
+    album.mkdir()
+    (album / "Directory.MP3").mkdir()
+    (album / "Corrupt.Mp3").write_bytes(b"ID3\x04\x00\x00\x00\x00\x00\x00")
+    (album / "Unsupported.wav").touch()
+    outside_track = library / "outside.mp3"
+    shutil.copyfile(album.parent / FALLBACK_ALBUM / "01 Tone.mp3", outside_track)
+    (album / "Outside.mp3").symlink_to(outside_track)
+
+    response = backend.get("/music/open/", query_string={"path": album.name})
+    assert response.status_code == 302
+    assert response.location == "/media/music/complete/Other%20media/"
+
+
+@pytest.mark.parametrize("path", ["", "../movies", "Collection/../Plain", "/tmp", "a\\b"])
+def test_open_music_directory_rejects_invalid_paths(backend, path):
+    response = backend.get("/music/open/", query_string={"path": path})
+    assert response.status_code == 400

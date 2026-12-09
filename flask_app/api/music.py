@@ -5,7 +5,8 @@ import logging
 import os
 from PIL import Image
 from datetime import datetime as dt
-from flask import jsonify, send_from_directory, request, render_template
+from urllib.parse import quote
+from flask import abort, jsonify, redirect, send_from_directory, request, render_template, url_for
 from mutagen import File, MutagenError
 from mutagen.id3 import ID3, APIC
 
@@ -14,6 +15,7 @@ from ..paths import (
     ALBUM_ART_DIR,
     ALBUM_ART_DIR_URL,
     MUSIC_DIR,
+    MUSIC_DIR_REL,
     catalog_file,
 )
 
@@ -33,9 +35,39 @@ def browse():
 
 @music_bp.route('/play/')
 def play():
-    # Get the 'path' query parameter
-    path = request.args.get('path', '')  # Default to an empty string if 'path' is not provided
-    return render_template('play.html', path=path)
+    path = request.args.get('path', '')
+    return render_template('play.html', directory_url=music_directory_url(path))
+
+
+def music_directory_url(path):
+    root_url = f"/{MUSIC_DIR_REL.as_posix()}/"
+    if path == ".":
+        return root_url
+    if (
+        any(part in {"", ".", ".."} for part in path.split("/"))
+        or "\\" in path
+        or any(ord(char) < 32 or ord(char) == 127 for char in path)
+    ):
+        return None
+    return root_url + quote(path) + "/"
+
+
+@music_bp.get('/open/')
+def open_directory():
+    paths = request.args.getlist('path')
+    if len(paths) != 1 or (directory_url := music_directory_url(paths[0])) is None:
+        abort(400)
+
+    path = paths[0]
+    try:
+        album_path = resolve_music_subpath(path)
+        tracks, _ = discover_tracks(album_path, list_music_files(album_path))
+    except (OSError, ValueError, MutagenError):
+        return redirect(directory_url)
+
+    if tracks:
+        return redirect(url_for('.play', path=path))
+    return redirect(directory_url)
 
 
 @music_bp.route('/album/', methods=['GET'])
@@ -49,38 +81,12 @@ def get_album():
         return jsonify({'error': str(e)}), 400
 
     try:
-        # List all MP3 files in the specified directory
         try:
             track_candidates = list_music_files(album_path)
         except FileNotFoundError:
             return jsonify({'error': 'Album not found'}), 404
-        track_durations = {}
-        metadata_track = None
-        for filename in track_candidates:
-            try:
-                track_path = resolve_music_subpath(os.path.join(album_path, filename))
-            except ValueError:
-                continue
-            if not os.path.isfile(track_path):
-                continue
-            lowercase_extension = filename.endswith(".mp3")
-            try:
-                audio = File(track_path)
-            except (OSError, MutagenError):
-                if lowercase_extension:
-                    raise
-                continue
-            if audio is None and not lowercase_extension:
-                continue
-            duration = getattr(getattr(audio, "info", None), "length", 0) or 0
-            track_durations[filename] = round(duration, 3)
-            if metadata_track is None or (
-                lowercase_extension and not metadata_track.endswith(".mp3")
-            ):
-                metadata_track = filename
-                audio_file = audio
-
-        if metadata_track is None:
+        track_durations, audio_file = discover_tracks(album_path, track_candidates)
+        if not track_durations:
             return jsonify({'error': 'No playable tracks found'}), 404
         album_art = get_album_art_path(album_path, audio_file)
         artist, album, year = get_audio_file_info(audio_file)
@@ -97,6 +103,37 @@ def get_album():
     except Exception as e:
         logging.debug(f"Exception: {e}")
         return jsonify({'error': str(e)}), 500
+
+
+def discover_tracks(album_path, track_candidates):
+    audio_file = None
+    track_durations = {}
+    metadata_track = None
+    for filename in track_candidates:
+        try:
+            track_path = resolve_music_subpath(os.path.join(album_path, filename))
+        except ValueError:
+            continue
+        if not os.path.isfile(track_path):
+            continue
+        lowercase_extension = filename.endswith(".mp3")
+        try:
+            audio = File(track_path)
+        except (OSError, MutagenError):
+            if lowercase_extension:
+                raise
+            continue
+        if audio is None and not lowercase_extension:
+            continue
+        duration = getattr(getattr(audio, "info", None), "length", 0) or 0
+        track_durations[filename] = round(duration, 3)
+        if metadata_track is None or (
+            lowercase_extension and not metadata_track.endswith(".mp3")
+        ):
+            metadata_track = filename
+            audio_file = audio
+
+    return track_durations, audio_file
 
 
 def resolve_music_subpath(folder_path):
