@@ -8,6 +8,8 @@ The Flask test client exercises clean startup, the search page and its catalog, 
 
 The catalogue regression tests cover lowercase, uppercase and mixed-case MP3 extensions. Albums with lowercase MP3 files keep their existing metadata source. Newly discovered albums use the same metadata and error handling as existing albums.
 
+The album search regression test checks that a catalog path containing quotes, angle brackets, Unicode, and URL-special characters reaches the player and album details after one round of query encoding. For the browser smoke check, serve a synthetic catalog with more than ten rows and include those characters in the artist, album, year, and path fields. Verify that the visible metadata displays literally, the search matches visible metadata and the hidden path, and the artist and year headers sort the rows. Click Play after filtering and again after changing pages. In each case, check that the player opens the selected album and that decoding the `path` query parameter yields the original catalog path.
+
 The album details regression tests check the original filename casing, track duration, album metadata, and default JPEG artwork for a direct request to an uppercase-only MP3 album. They also check that malformed tracks with case-variant extensions and track symlinks resolving outside the library are skipped while valid lowercase tracks remain available. If no tracks survive filtering, the endpoint returns HTTP 404 with `{"error": "No playable tracks found"}`.
 
 The missing-album regression test checks that the album details endpoint returns HTTP 404 with the generic JSON body `{"error": "Album not found"}`.
