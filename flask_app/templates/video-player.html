@@ -16,7 +16,16 @@
 <body>
     <main class="player-container video-player-container">
         <h1>{{ filename }}</h1>
-        <video id="native-player" src="{{ media_url }}" controls playsinline preload="none"></video>
+        <label id="video-player-choice" hidden>
+            Player
+            <select id="video-player-select">
+                <option value="movi" selected>Movi Player</option>
+                <option value="native">Native browser player</option>
+            </select>
+        </label>
+        <div id="video-playback">
+            <video id="native-player" src="{{ media_url }}" controls playsinline preload="none"></video>
+        </div>
         <p><a href="{{ media_url }}">Open video directly</a></p>
     </main>
 </body>

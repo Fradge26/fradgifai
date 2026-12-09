@@ -134,8 +134,8 @@ so its settings apply to the libraries beneath it.
 
 The fragment uses Apache's compact fancy index table. Its shared HTML header
 loads the Fradgify navigation and favicon. In movie and TV listings it also
-loads a script that adds an **Open in Movi Player** link beside each supported
-video file. The filename still opens the file directly.
+loads a script that sends supported video filename links to the player page.
+The player page includes a direct link to the original file.
 
 The installed CT 219 updater, managed in `fradgifai-ops`, validates the
 release fragment, including its `HeaderName` directive, stages the released
@@ -156,7 +156,7 @@ that rows are compact, columns stay aligned, and long listings can scroll
 horizontally. Check that each heading identifies the current directory, that
 the Fradgify styles, navigation and favicon load, and that parent and sort links
 work. Open a PDF directly in the browser and play and seek a video from each
-video library through its Movi Player link. Use an authorised development session
+video library through its filename link. Use an authorised development session
 to confirm that a video request with `Range: bytes=0-15` returns HTTP 206 and
 `Content-Range`, and verify that an unauthorised session is still denied access.
 Roll back through managed provisioning by restoring the previous release and

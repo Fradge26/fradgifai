@@ -5,6 +5,13 @@
     overflow-wrap: anywhere;
 }
 
+#video-player-choice select {
+    color-scheme: dark;
+    font: inherit;
+    max-width: 100%;
+    margin: 0 0 0.5rem 0.25rem;
+}
+
 .video-player-container video,
 .video-player-container movi-player {
     display: block;

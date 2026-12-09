@@ -41,6 +41,10 @@ def test_video_page_and_ranged_media(backend, tmp_path, directory, extension, fi
     assert "/static/js/video-player.js" in page
     assert "/static/js/add-navbar.js" in page
     assert backend.get("/static/js/video-player.js").status_code == 200
+    selector = re.search(r'<select id="video-player-select">(.*?)</select>', page, re.DOTALL)[1]
+    assert '<option value="movi" selected>Movi Player</option>' in selector
+    assert '<option value="native">Native browser player</option>' in selector
+    assert page.index('id="video-player-select"') < page.index('id="video-playback"')
     source = re.search(r'<video id="native-player" src="([^"]+)" controls', page)[1]
     assert source == f"/media/{directory}/Season%201/{filename_url}"
     assert f'href="{source}">Open video directly</a>' in page
