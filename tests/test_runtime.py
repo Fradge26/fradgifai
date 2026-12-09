@@ -190,6 +190,7 @@ assert b'<h1 id="directory-heading">Media directory</h1>' in header.data
 for url in (
     "/static/autoindex/heading.js",
     "/static/autoindex/video-links.js",
+    "/static/autoindex/pdf-links.js",
     "/static/autoindex/music-links.js",
     "/static/css/homepage.min.css",
     "/static/css/autoindex.css",

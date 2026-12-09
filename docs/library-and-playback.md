@@ -27,7 +27,7 @@ The route checks direct tracks with the same discovery logic as album details.
 It redirects to the existing player when tracks are available and to the
 original Apache listing otherwise. Use **Browse directory** in the player to
 reach the listing and its individual files. Parent and file links in the
-autoindex still navigate directly.
+autoindex still navigate directly, with PDF files opening in the PDF viewer.
 
 The homepage, directory listings and both players insert the shared navbar as
 the first element in the body. The body uses normal document flow, and
@@ -78,3 +78,26 @@ jsDelivr and reload the MP4 page to check native playback and the direct link.
 - Keep the distinction between URL segments and filesystem paths. In the Windows smoke check the catalog and artwork URLs contained backslashes. End-to-end browser behavior remains unmeasured.
 - Existing album paths act as links and data identifiers. Renames and moves change those links and the artwork key. Artwork edits do not refresh an existing cache entry.
 - Catalog changes require coordination with the browser. If a future ticket replaces the JSON store or introduces a database, define migration, compatibility, rebuild and rollback from the current filesystem and generated catalog.
+
+## PDF viewer
+
+Open `/pdf/viewer?file=/media/sheets/Example.pdf` with a single URL-encoded
+`file` parameter. The shared Apache autoindex header rewrites direct child PDF
+file links to this route, including mixed-case extensions. The viewer accepts
+regular PDF files below the configured media root and rejects symlinks below
+that root. Malformed paths return HTTP 400. Missing or inaccessible files return
+HTTP 404.
+
+The browser's native PDF viewer loads the original same-origin `/media/` URL
+in a frame below the shared navbar and document title. **Open PDF directly**
+is always available, including on mobile browsers without inline PDF support.
+The viewer and media URLs should use the existing media access policy. Flask
+renders the page and the media server continues to serve the file bytes.
+
+The media server must serve PDFs inline as `application/pdf` and permit
+same-origin framing of those PDF responses. The inherited Apache reference
+sets `X-Frame-Options: DENY`, which prevents the embed. The managed deployment
+needs a PDF-only framing policy such as `SAMEORIGIN`, together with a viewer
+Content Security Policy that permits same-origin frames. Keep the existing
+access rules on both routes. Verify a nested autoindex link, desktop embedding,
+and the direct-file fallback on a mobile browser against the managed policy.

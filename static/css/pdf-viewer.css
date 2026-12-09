@@ -1,0 +1,36 @@
+.pdf-page {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+}
+
+.pdf-page > .navbar {
+    flex: none;
+    z-index: 1000;
+}
+
+.pdf-viewer {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.pdf-viewer header {
+    padding: 0.25rem 0.5rem;
+}
+
+.pdf-viewer h1 {
+    font-size: 1.125rem;
+    line-height: 1.2;
+}
+
+.pdf-viewer iframe {
+    flex: 1;
+    width: 100%;
+    min-height: 12rem;
+    border: 0;
+}

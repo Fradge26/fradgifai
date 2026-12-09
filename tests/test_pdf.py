@@ -1,0 +1,74 @@
+import pytest
+
+
+@pytest.mark.parametrize("directory", ["", "sheets/Book 1/", "music/complete/"])
+@pytest.mark.parametrize("extension", ["pdf", "PdF"])
+def test_pdf_viewer_renders_encoded_embed_and_direct_link(backend, tmp_path, directory, extension):
+    filename = f"Café <score> #+%?.{extension}"
+    pdf = tmp_path / "media" / directory / filename
+    pdf.parent.mkdir(parents=True)
+    pdf.write_bytes(b"%PDF-1.7\n")
+
+    response = backend.get(
+        "/pdf/viewer", query_string={"file": f"/media/{directory}{filename}"}
+    )
+
+    assert response.status_code == 200
+    assert response.headers["Referrer-Policy"] == "no-referrer"
+    page = response.get_data(as_text=True)
+    title = f"Café &lt;score&gt; #+%?.{extension}"
+    url = f"/media/{directory.replace(' ', '%20')}Caf%C3%A9%20%3Cscore%3E%20%23%2B%25%3F.{extension}"
+    assert f"<title>{title}</title>" in page
+    assert f"<h1>{title}</h1>" in page
+    assert f'<iframe src="{url}" title="{title}"></iframe>' in page
+    assert f'<a href="{url}">Open PDF directly</a>' in page
+    for asset in (
+        "/static/css/homepage.min.css",
+        "/static/css/pdf-viewer.css",
+        "/static/icons/favicon.ico",
+        "/static/js/add-navbar.js",
+        "/static/js/custom-navbar.js",
+    ):
+        assert asset in page
+        assert backend.get(asset).status_code == 200
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "",
+        "https://example.test/media/score.pdf",
+        "//example.test/score.pdf",
+        "/media-other/score.pdf",
+        "/media/sheets/../score.pdf",
+        "/media/sheets/./score.pdf",
+        "/media//score.pdf",
+        "/media/sheets/score.pdf/",
+        "/media/sheets\\score.pdf",
+        "/media/sheets/score\x00.pdf",
+        "/media/sheets/score.pdf.txt",
+    ],
+)
+def test_pdf_viewer_rejects_invalid_paths(backend, path):
+    assert backend.get("/pdf/viewer", query_string={"file": path}).status_code == 400
+
+
+def test_pdf_viewer_requires_one_file(backend):
+    assert backend.get("/pdf/viewer").status_code == 400
+    assert backend.get("/pdf/viewer?file=/media/a.pdf&file=/media/b.pdf").status_code == 400
+
+
+def test_pdf_viewer_rejects_missing_files_directories_and_symlinks(backend, tmp_path):
+    sheets = tmp_path / "media/sheets"
+    sheets.mkdir(parents=True)
+    (sheets / "directory.pdf").mkdir()
+    (sheets / "real.pdf").touch()
+    (sheets / "alias.pdf").symlink_to(sheets / "real.pdf")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "score.pdf").touch()
+    (sheets / "alias").symlink_to(outside, target_is_directory=True)
+
+    for path in ("missing.pdf", "directory.pdf", "alias.pdf", "alias/score.pdf"):
+        response = backend.get("/pdf/viewer", query_string={"file": f"/media/sheets/{path}"})
+        assert response.status_code == 404
