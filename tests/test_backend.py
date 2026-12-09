@@ -120,6 +120,25 @@ def test_catalog_rebuild_replaces_stale_entries(backend, library):
     }
 
 
+def test_catalog_path_round_trips_to_player(backend, library):
+    music_dir = library / "media/music/complete"
+    path = """Collection/Écho "live" <mix> 'take' + & # %2F"""
+    shutil.copytree(music_dir / FALLBACK_ALBUM, music_dir / path)
+
+    assert backend.get("/music/album_list").status_code == 200
+    entries = backend.get(CATALOG_URL).json["albums"]
+    catalog_path = next(entry["path"] for entry in entries if entry["path"] == path)
+    query_path = quote(catalog_path, safe="")
+
+    player = backend.get(f"/music/play/?path={query_path}")
+    assert player.status_code == 200
+    directory_url = f"/media/music/complete/{quote(path)}/"
+    assert f'href="{directory_url}">Browse directory</a>'.encode() in player.data
+    assert backend.get(f"/music/album/?path={query_path}").json["musicFiles"] == [
+        "01 Tone.mp3"
+    ]
+
+
 @pytest.mark.parametrize("page", ["/", "/static/js/add-navbar.js"])
 def test_homepage_media_directory_links(backend, page):
     response = backend.get(page)
