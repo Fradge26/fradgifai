@@ -201,6 +201,17 @@ for url in (
     )
 
 
+@pytest.mark.parametrize("filename", ["homepage.css", "homepage.min.css"])
+def test_shared_navbar_styles_keep_logo_full_size_and_square(filename):
+    css = (APP_ROOT / "static/css" / filename).read_text(encoding="utf-8-sig")
+    assert re.search(r"\.navbar\s*\{\s*--bulma-navbar-height:\s*3rem;", css)
+    assert re.search(
+        r"\.navbar-brand\s*>\s*a\.navbar-item\s*\{\s*padding-block:\s*0;?\s*\}",
+        css,
+    )
+    assert re.search(r"\.logo-height\s*\{\s*max-height:\s*3rem;?\s*\}", css)
+
+
 def test_shared_player_styles_leave_body_in_normal_flow():
     css = (APP_ROOT / "static/css/play.css").read_text()
     body_rule = re.search(r"(?m)^body\s*\{([^}]+)\}", css)

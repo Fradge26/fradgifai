@@ -21627,9 +21627,14 @@ a {
 }
 
 .navbar {
+  --bulma-navbar-height: 3rem;
   background-color: #1c1c1c;
   border-bottom: 1px solid #3a3a3a;
   box-shadow: 0px 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.navbar-brand > a.navbar-item {
+  padding-block: 0;
 }
 
 .navbar-item img {
@@ -21648,6 +21653,10 @@ ul li {
 
 ul li:last-child {
   border-bottom: none;
+}
+
+.logo-height {
+  max-height: 3rem;
 }
 
 /*# sourceMappingURL=homepage.css.map */

@@ -101,9 +101,14 @@ a {
 
 // Navbar specific tweaks
 .navbar {
+    --bulma-navbar-height: 3rem;
     background-color: #1c1c1c; // Dark background for navbar
     border-bottom: 1px solid #3a3a3a; // Darker border at the bottom
     box-shadow: 0px 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.navbar-brand > a.navbar-item {
+    padding-block: 0;
 }
 
 .navbar-item img {
@@ -131,7 +136,6 @@ ul li:last-child {
 
 .logo-height {
     max-height: 3rem;
-    border-radius: 8px;
 }
 
 /* Ensure dropdown menu has curved corners */
