@@ -15,22 +15,12 @@
     display: flex;
     flex: 1;
     flex-direction: column;
-    text-align: center;
-    overflow-wrap: anywhere;
-}
-
-.pdf-viewer header {
-    padding: 0.25rem 0.5rem;
-}
-
-.pdf-viewer h1 {
-    font-size: 1.125rem;
-    line-height: 1.2;
+    min-height: 0;
 }
 
 .pdf-viewer iframe {
     flex: 1;
     width: 100%;
-    min-height: 12rem;
+    min-height: 0;
     border: 0;
 }

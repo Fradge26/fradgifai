@@ -12,10 +12,6 @@
 </head>
 <body class="pdf-page">
     <main class="pdf-viewer">
-        <header>
-            <h1>{{ filename }}</h1>
-            <a href="{{ media_url }}">Open PDF directly</a>
-        </header>
         <iframe src="{{ media_url }}" title="{{ filename }}"></iframe>
     </main>
 </body>

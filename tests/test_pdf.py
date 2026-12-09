@@ -3,7 +3,9 @@ import pytest
 
 @pytest.mark.parametrize("directory", ["", "sheets/Book 1/", "music/complete/"])
 @pytest.mark.parametrize("extension", ["pdf", "PdF"])
-def test_pdf_viewer_renders_encoded_embed_and_direct_link(backend, tmp_path, directory, extension):
+def test_pdf_viewer_renders_encoded_embed_without_header_or_direct_link(
+    backend, tmp_path, directory, extension
+):
     filename = f"Café <score> #+%?.{extension}"
     pdf = tmp_path / "media" / directory / filename
     pdf.parent.mkdir(parents=True)
@@ -19,9 +21,10 @@ def test_pdf_viewer_renders_encoded_embed_and_direct_link(backend, tmp_path, dir
     title = f"Café &lt;score&gt; #+%?.{extension}"
     url = f"/media/{directory.replace(' ', '%20')}Caf%C3%A9%20%3Cscore%3E%20%23%2B%25%3F.{extension}"
     assert f"<title>{title}</title>" in page
-    assert f"<h1>{title}</h1>" in page
+    assert "<h1" not in page
     assert f'<iframe src="{url}" title="{title}"></iframe>' in page
-    assert f'<a href="{url}">Open PDF directly</a>' in page
+    assert f'href="{url}"' not in page
+    assert "Open PDF directly" not in page
     for asset in (
         "/static/css/homepage.min.css",
         "/static/css/pdf-viewer.css",

@@ -89,8 +89,9 @@ that root. Malformed paths return HTTP 400. Missing or inaccessible files return
 HTTP 404.
 
 The browser's native PDF viewer loads the original same-origin `/media/` URL
-in a frame below the shared navbar and document title. **Open PDF directly**
-is always available, including on mobile browsers without inline PDF support.
+in a frame that fills the available viewport below the shared navbar. The
+filename appears in the browser tab title. Inline rendering depends on the
+browser's PDF support.
 The viewer and media URLs should use the existing media access policy. Flask
 renders the page and the media server continues to serve the file bytes.
 
@@ -109,4 +110,5 @@ exactly one `X-Frame-Options: SAMEORIGIN` header on a normal GET and a
 single-range GET. Check that a missing PDF, a non-PDF media file, and the
 viewer page each return `X-Frame-Options: DENY`. Open a nested PDF from the
 autoindex in a desktop browser and confirm the document renders inside the
-viewer. Check the direct-file fallback on a mobile browser.
+viewer. Check the frame layout on a mobile viewport with the navbar collapsed
+and expanded.
