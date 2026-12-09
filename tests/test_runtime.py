@@ -189,15 +189,35 @@ assert b'name="viewport"' in header.data
 assert b'<h1 id="directory-heading">Media directory</h1>' in header.data
 for url in (
     "/static/autoindex/heading.js",
+    "/static/autoindex/video-links.js",
     "/static/css/homepage.min.css",
     "/static/css/autoindex.css",
     "/static/js/add-navbar.js",
     "/static/js/custom-navbar.js",
+    "/static/icons/favicon.ico",
 ):
     assert url.encode() in header.data
     assert client.get(url).status_code == 200
 """
     )
+
+
+def test_dev_apache_allows_movi_player_under_its_page_policy():
+    vhost = (APP_ROOT / "apache/dev.fradgify.kozow.com.conf").read_text()
+    player_location = re.search(
+        r'<LocationMatch "\^/video/player\$">(.*?)</LocationMatch>', vhost, re.DOTALL
+    )
+    assert player_location is not None
+    apache_policy = re.search(
+        r'Header always set Content-Security-Policy "([^"]+)"', player_location[1]
+    )
+    template = (APP_ROOT / "flask_app/templates/video-player.html").read_text()
+    page_policy = re.search(
+        r'http-equiv="Content-Security-Policy" content="([^"]+)"', template
+    )
+    assert apache_policy is not None
+    assert page_policy is not None
+    assert apache_policy[1] == page_policy[1]
 
 
 def test_static_route_uses_session_generated_files(tmp_path, scratch_checkout):

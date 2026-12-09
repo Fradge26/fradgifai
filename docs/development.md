@@ -132,23 +132,32 @@ at `static/autoindex/header.html` alongside the existing Fradgify styles and
 navigation scripts. The fragment is scoped to the development media directory
 so its settings apply to the libraries beneath it.
 
-The fragment explicitly disables inherited `HTMLTable` formatting. Apache
-uses its native preformatted fancy index, which keeps rows compact and
-preserves the alignment of names, dates and sizes. The version-controlled
-HTML5 header uses the same base heading typography as the production listing.
+The fragment uses Apache's compact fancy index table. Its shared HTML header
+loads the Fradgify navigation and favicon. In movie and TV listings it also
+loads a script that adds an **Open in Movi Player** link beside each supported
+video file. The filename still opens the file directly.
 
 The installed CT 219 updater, managed in `fradgifai-ops`, validates the
 release fragment, including its `HeaderName` directive, stages the released
 HTML header for Apache's autoindex subrequest, and generates the root-owned
-Apache include for the existing media directory configuration. Keep the
-existing development access rules and read-only media mounts in place.
+Apache include for the existing media directory configuration. The managed
+development vhost must also carry the video MIME types, range handling and
+player-page Content Security Policy from
+`apache/dev.fradgify.kozow.com.conf`. Keep the existing development access
+rules and read-only media mounts in place.
 
 Deployment runs `apache2ctl configtest`. The current CT 219 configuration
-passed this check and the music mount was confirmed read-only. After
-deployment, use a browser with development access to open `/media/` and a
-nested listing in each mounted library. At desktop and mobile widths, check
+passed this check and the music mount was confirmed read-only. After an
+automated deployment, verify that all four mounts are read-only and open
+`/media/music/complete/`, `/media/movies/`, `/media/tv/` and `/media/sheets/`
+with development access. Check a nested listing in each. At desktop and mobile
+widths, check
 that rows are compact, columns stay aligned, and long listings can scroll
 horizontally. Check that each heading identifies the current directory, that
-the Fradgify styles and navigation load, and that parent, sort and media links
-work. Roll back through managed provisioning by
-restoring the previous release and its media directory configuration.
+the Fradgify styles, navigation and favicon load, and that parent and sort links
+work. Open a PDF directly in the browser and play and seek a video from each
+video library through its Movi Player link. Use an authorised development session
+to confirm that a video request with `Range: bytes=0-15` returns HTTP 206 and
+`Content-Range`, and verify that an unauthorised session is still denied access.
+Roll back through managed provisioning by restoring the previous release and
+its development Apache configuration.
