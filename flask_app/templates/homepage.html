@@ -11,8 +11,7 @@
 <body>
     <!-- Navbar added by js -->
 
-    <!-- Content wrapper for consistent spacing -->
-    <div class="content mt-4 p-4">
+    <main class="content home-content">
         <h2 class="title">Media Libraries</h2>
 
         <div class="buttons">
@@ -45,7 +44,7 @@
                 {% endfor %}
             </ul>
         {% endfor %}
-    </div>
+    </main>
     <script src="{{ url_for('static', filename='js/custom-navbar.js') }}"></script>
 </body>
 </html>
