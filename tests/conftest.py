@@ -14,7 +14,7 @@ def generated_library(tmp_path_factory):
 
 @pytest.fixture
 def backend(tmp_path, monkeypatch):
-    from flask_app import main, paths
+    from flask_app import main, paths, video
     from flask_app.api import music
     from flask_app.home import find_luke, home_route
 
@@ -22,6 +22,7 @@ def backend(tmp_path, monkeypatch):
     catalog = tmp_path / "generated/catalog/albums.json"
     art = tmp_path / "generated/art"
     monkeypatch.setattr(home_route, "MEDIA_DIR", media)
+    monkeypatch.setattr(video, "MEDIA_DIR", media)
     monkeypatch.setattr(music, "MUSIC_DIR", media / "music/complete")
     monkeypatch.setattr(find_luke, "APACHE_LOG_DIR", tmp_path / "logs")
     monkeypatch.setattr(paths, "ALBUMS_JSON_PATH", catalog)

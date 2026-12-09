@@ -13,6 +13,10 @@ STATIC_DIR = APP_ROOT / "static"
 MEDIA_DIR = configured_path("FRADGIFAI_MEDIA_DIR", APP_ROOT / "media")
 MUSIC_DIR_REL = Path("media") / "music" / "complete"
 MUSIC_DIR = MEDIA_DIR / "music" / "complete"
+VIDEO_DIRECTORIES = {"movies", "tv"}
+VIDEO_EXTENSIONS = {
+    ".mp4", ".avi", ".mov", ".mkv", ".wmv", ".flv", ".webm", ".mpeg", ".mpg",
+}
 DEFAULT_ALBUMS_JSON_PATH = STATIC_DIR / "json" / "albums.json"
 catalog_override = os.environ.get("FRADGIFAI_CATALOG_PATH")
 ALBUMS_JSON_PATH = (

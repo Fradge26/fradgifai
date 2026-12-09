@@ -6,6 +6,7 @@ from werkzeug.security import safe_join
 
 from .api import music_bp
 from .home import home_bp
+from .video import video_bp
 from .paths import (
     ALBUM_ART_DIR,
     DEFAULT_ALBUM_ART_DIR,
@@ -71,6 +72,7 @@ app = FradgifApp(
 
 app.register_blueprint(home_bp, url_prefix="/")
 app.register_blueprint(music_bp, url_prefix="/music")
+app.register_blueprint(video_bp, url_prefix="/video")
 
 
 if __name__ == "__main__":

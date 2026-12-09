@@ -5,10 +5,9 @@ from pathlib import Path
 from urllib.parse import quote_from_bytes
 
 from . import home_bp
-from ..paths import MEDIA_DIR, APP_ROOT, MUSIC_DIR_REL
+from ..paths import MEDIA_DIR, APP_ROOT, MUSIC_DIR_REL, VIDEO_EXTENSIONS
 
 
-VIDEO_EXT = {'.mp4', '.avi', '.mov', '.mkv', '.wmv', '.flv', '.webm', '.mpeg', '.mpg'}
 AUDIO_EXT = {".mp3"}
 SHEET_EXT = {".pdf"}
 
@@ -17,8 +16,8 @@ SHEET_EXT = {".pdf"}
 def homepage():
     # Generate the latest files for Movies, TV, Music, Sheets
     libraries = {
-        "Movies": VIDEO_EXT,
-        "TV": VIDEO_EXT,
+        "Movies": VIDEO_EXTENSIONS,
+        "TV": VIDEO_EXTENSIONS,
         "Music": AUDIO_EXT,
         "Sheets": SHEET_EXT
     }
