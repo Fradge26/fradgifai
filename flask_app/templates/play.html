@@ -58,6 +58,9 @@
         <h3 class="now-playing">Track List</h3>
         <div style="height: 10px;"></div>
         <ul id="track-list"></ul>
+        {% if directory_url %}
+        <a href="{{ directory_url }}">Browse directory</a>
+        {% endif %}
     </div>
 
     <script src="/static/js/album-player.js"></script>
