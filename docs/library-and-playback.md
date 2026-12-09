@@ -21,6 +21,11 @@ There is no database, ORM, SQL, migration system, account store or persistent pl
 
 ## Playback flow
 
+The homepage, directory listings and both players insert the shared navbar as
+the first element in the body. The body uses normal document flow, and
+`play.css` centers the player panel horizontally with auto margins. The
+navbar scrolls with the page.
+
 The player constructs same-origin URLs below `/media/music/complete/` using the path query parameter and encoded filenames from the album-details response. Howler uses HTML5 audio. The browser holds the current track, play/pause, progress and volume state in memory. Local next/previous wrap around the track list and local completion advances it. Downloads use the same direct media URL. Apache historically supplied the bytes and listings, so media MIME types, HTTP Range responses and URL encoding are deployment contracts to test.
 
 The Cast sender builds a queue of the same track URLs, with the chosen start index and the default receiver. Cast has its own media/session state, listener and polling paths. The sender supports pause/resume, queue navigation and seek, while the slider controls local Howler volume. End-of-track behavior, handoff on load failure and session disconnect require browser verification. A sender API stub can exercise control logic. Receiver codec support, secure context, receiver reachability and real-device behavior require separate validation.

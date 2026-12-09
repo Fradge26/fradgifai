@@ -16,22 +16,17 @@ body {
     font-family: 'Arial', sans-serif;
     background-color: #f4f4f9;
     color: #333;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
 }
 
 .player-container {
     background-color: #f9f9f9;
-    padding: 20px;
+    padding: 1rem;
     border-radius: 10px;
     box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
     text-align: center;
     max-width: 400px;
     width: 100%;
+    margin: 0.5rem auto;
 }
 
 .player-container h1 {
@@ -172,18 +167,9 @@ ul li:hover {
     font-size: 1.05em;
 }
 
-/* Ensure the navbar does not overlap with the content */
+/* Keep the navbar menu above player controls. */
 .navbar {
-    width: 100%;
-    z-index: 1000; /* Ensure it stays on top */
-    position: relative; /* or fixed if you want it always visible while scrolling */
-}
-
-/* Push the music player below the navbar */
-.player-container {
-    margin-top: 0.5rem; /* Adjust based on the navbar's height */
-    margin-bottom: 0.5rem;
-    padding: 1rem;
+    z-index: 1000;
 }
 
 /* Adjust the size of the Cast button */

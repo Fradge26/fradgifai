@@ -202,6 +202,15 @@ for url in (
     )
 
 
+def test_shared_player_styles_leave_body_in_normal_flow():
+    css = (APP_ROOT / "static/css/play.css").read_text()
+    body_rule = re.search(r"(?m)^body\s*\{([^}]+)\}", css)
+    assert body_rule is not None
+    assert not re.search(
+        r"\b(?:display|justify-content|align-items)\s*:", body_rule[1]
+    )
+
+
 def test_dev_apache_allows_movi_player_under_its_page_policy():
     vhost = (APP_ROOT / "apache/dev.fradgify.kozow.com.conf").read_text()
     player_location = re.search(
