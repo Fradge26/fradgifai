@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en" class="theme-dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ filename }}</title>
+    {% include "favicon.html" %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/homepage.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/pdf-viewer.css') }}">
+    <script src="{{ url_for('static', filename='js/add-navbar.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/custom-navbar.js') }}" defer></script>
+</head>
+<body class="pdf-page">
+    <main class="pdf-viewer">
+        <header>
+            <h1>{{ filename }}</h1>
+            <a href="{{ media_url }}">Open PDF directly</a>
+        </header>
+        <iframe src="{{ media_url }}" title="{{ filename }}"></iframe>
+    </main>
+</body>
+</html>
