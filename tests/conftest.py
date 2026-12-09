@@ -38,3 +38,11 @@ def backend(tmp_path, monkeypatch):
 def library(backend, generated_library, tmp_path):
     shutil.copytree(generated_library, tmp_path, dirs_exist_ok=True)
     return tmp_path
+
+
+@pytest.fixture
+def rebuild(backend):
+    def invoke():
+        return backend.application.test_cli_runner().invoke(args=["music", "rebuild-catalog"])
+
+    return invoke

@@ -26,7 +26,7 @@ flowchart LR
 | `GET /music/search` | Jinja table shell. Browser code fetches the catalog from `/static/json/albums.json`. |
 | `GET /music/play/?path=…` | Player shell. The browser reads the album path from the query string. |
 | `GET /music/album/?path=…` | Reads one directory and its tags and durations, and may create a cached cover. |
-| `GET /music/album_list` | Rebuilds the complete catalog on the calling request. |
+| Local `flask --app flask_app.main music rebuild-catalog` | Publishes a complete catalog under owner or ops filesystem authority. |
 | `GET /music/favicon.ico` | Inherited Flask handler. Templates link to the static icon instead. |
 | `/static/<path>` | Flask static rule. Includes generated catalog and artwork alongside assets. |
 | `/media/…`, `/favicon.ico` | Aliases in the inherited Apache configuration. Flask alone has no media route. |
@@ -56,7 +56,7 @@ The baseline tag remains unchanged. Legacy Mode is maintained in the current app
 | Python | `pyproject.toml` declares the Python requirement and runtime dependencies. `uv.lock` pins their resolution. The legacy WSGI wrappers refer to a Python 3.10 site-packages path. |
 | Local entry point | `flask_app.main:app`. Direct module execution enables debug mode. See [development](development.md) for the local CLI command. |
 | Apache | Two near-identical HTTP vhosts and two mod_wsgi wrappers assume legacy layout, virtualenv, Linux locale and forwarding proxy. They set headers and enable media directory indexing. WSGI files in the repository are under `apache/` while the vhosts reference installed copies in the application folder. The wrappers import the Flask object directly despite setting a legacy `FLASK_APP` value. |
-| Scheduling | The historical shell helper calls an old host and `/api/album_list`. The current route is `/music/album_list`. There is no active schedule in this repository. |
+| Scheduling | The historical shell helper calls an old host and `/api/album_list`. The HTTP rebuild has been removed. The local owner command has no active schedule in this repository. |
 
 Application code contains no login/session, identity store or authorisation policy. The legacy vhosts contain no authentication rules for the application or the media alias, and the observed files cannot establish any upstream access policy. The [proposed access policy](access-policy.md) preserves accountless listening and puts hosted access enforcement under ops control.
 

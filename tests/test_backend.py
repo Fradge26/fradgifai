@@ -24,7 +24,7 @@ def album_response(client, path):
     return client.get("/music/album/", query_string={"path": path})
 
 
-def test_clean_bootstrap(backend, tmp_path):
+def test_clean_bootstrap(backend, tmp_path, rebuild):
     assert backend.get("/").status_code == 200
     search = backend.get("/music/search")
     assert search.status_code == 200
@@ -33,7 +33,11 @@ def test_clean_bootstrap(backend, tmp_path):
     assert backend.get(DEFAULT_ART).status_code == 200
     assert not (tmp_path / "generated").exists()
 
-    assert backend.get("/music/album_list").status_code == 200
+    for method in ("GET", "HEAD", "POST"):
+        assert backend.open("/music/album_list", method=method).status_code == 404
+    assert not (tmp_path / "generated").exists()
+    (tmp_path / "media/music/complete").mkdir(parents=True)
+    assert rebuild().exit_code == 0
     assert backend.get(CATALOG_URL).json == {"albums": []}
 
 
@@ -91,8 +95,8 @@ def test_shared_navigation_omits_retired_features(backend):
             assert retired not in page.data
 
 
-def test_catalog_rebuild_replaces_stale_entries(backend, library):
-    assert backend.get("/music/album_list").status_code == 200
+def test_catalog_rebuild_replaces_stale_entries(backend, library, rebuild):
+    assert rebuild().exit_code == 0
     response = backend.get(CATALOG_URL)
     assert response.status_code == 200
     entries = response.json["albums"]
@@ -114,7 +118,7 @@ def test_catalog_rebuild_replaces_stale_entries(backend, library):
     assert "Pending" not in by_path
 
     shutil.rmtree(library / "media/music/complete" / FOLDER_ALBUM)
-    assert backend.get("/music/album_list").status_code == 200
+    assert rebuild().exit_code == 0
     assert {entry["path"]: entry for entry in backend.get(CATALOG_URL).json["albums"]} == {
         path: entry for path, entry in by_path.items() if path != FOLDER_ALBUM
     }
@@ -290,12 +294,12 @@ def test_album_details_returns_not_found_when_no_tracks_survive_filtering(backen
 
 
 @pytest.mark.parametrize("extension", [".mp3", ".MP3", ".Mp3"])
-def test_catalog_selects_mp3_regardless_of_extension_case(backend, library, extension):
+def test_catalog_selects_mp3_regardless_of_extension_case(backend, library, rebuild, extension):
     track = library / "media/music/complete" / UPPERCASE_ALBUM / "01 TONE.MP3"
     if track.suffix != extension:
         track.rename(track.with_suffix(extension))
 
-    assert backend.get("/music/album_list").status_code == 200
+    assert rebuild().exit_code == 0
     response = backend.get(CATALOG_URL)
     assert response.status_code == 200
     assert {entry["path"] for entry in response.json["albums"]} == {
@@ -303,15 +307,17 @@ def test_catalog_selects_mp3_regardless_of_extension_case(backend, library, exte
     }
 
 
-def test_catalog_preserves_lowercase_metadata_source(tmp_path, monkeypatch):
-    from flask_app.api import music
+def test_catalog_prefers_lowercase_metadata_source(backend, library, rebuild):
+    root = library / "media/music/complete"
+    album = root / "Nested" / "Café & tones"
+    album.mkdir(parents=True)
+    shutil.copyfile(root / UPPERCASE_ALBUM / "01 TONE.MP3", album / "00 Upper.MP3")
+    shutil.copyfile(root / EMBEDDED_ALBUM / "Écho.mp3", album / "01 Lower.mp3")
 
-    names = ["01 Upper.MP3", "02 Lower.mp3", "03 Lower.mp3"]
-    for name in names:
-        (tmp_path / name).touch()
-    monkeypatch.setattr(os, "listdir", lambda directory: names)
-
-    assert music.get_first_audio_file(tmp_path) == str(tmp_path / "02 Lower.mp3")
+    assert rebuild().exit_code == 0
+    row = next(row for row in backend.get(CATALOG_URL).json["albums"]
+               if row["path"] == "Nested/Café & tones")
+    assert row["album"] == "Embedded tones"
 
 
 @pytest.mark.parametrize("path", [FOLDER_ALBUM, EMBEDDED_ALBUM, UPPERCASE_ALBUM])

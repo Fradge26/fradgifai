@@ -1,14 +1,12 @@
 import hashlib
 import io
-import json
 import logging
 import os
 from PIL import Image
-from datetime import datetime as dt
 from urllib.parse import quote
 from flask import abort, jsonify, redirect, send_from_directory, request, render_template, url_for
 from mutagen import File, MutagenError
-from mutagen.id3 import ID3, APIC
+from mutagen.id3 import APIC
 
 from . import music_bp
 from ..paths import (
@@ -16,7 +14,6 @@ from ..paths import (
     ALBUM_ART_DIR_URL,
     MUSIC_DIR,
     MUSIC_DIR_REL,
-    catalog_file,
 )
 
 
@@ -146,47 +143,6 @@ def resolve_music_subpath(folder_path):
     return candidate_path
 
 
-@music_bp.route('/album_list', methods=['GET'])
-def get_album_list():
-    # Get the folder path from the query parameter
-    logging.debug(f"api endpoint /album_list called")
-    try:
-        # album_dict = defaultdict(list)
-        album_list = []
-        # for folder in os.listdir(MUSIC_FOLDER):
-        for root_path, dirnames, filenames in os.walk(MUSIC_DIR):
-            for dirname in dirnames:
-                current_dir = os.path.join(root_path, dirname)
-                # logging.debug(f"{current_dir=}")
-                audio_file_path = get_first_audio_file(current_dir)
-                # logging.debug(f"{audio_file_path=}")
-                # logging.debug(f"os.path.isdir(folder) {os.path.isdir(os.path.join(MUSIC_FOLDER, folder))} {folder}")
-                if os.path.isdir(current_dir) and audio_file_path:
-                    audio_file = File(audio_file_path)
-                    artist, album, year = get_audio_file_info(audio_file)
-                    rel_path = os.path.relpath(current_dir, MUSIC_DIR)
-                    # logging.debug(f"{artist=}, {album=}, {year=}, {rel_path=}")
-                    # album_dict[artist].append([album, os.path.join(MUSIC_FOLDER, dirname)])
-                    album_list.append(
-                        {
-                            "artist": artist,
-                            "album": album,
-                            "year": year,
-                            "path": rel_path
-                        }
-                    )
-        final_albums_dict = {"albums": album_list}
-        catalog = catalog_file()
-        catalog.parent.mkdir(exist_ok=True, parents=True)
-        with catalog.open("w") as final:
-            json.dump(final_albums_dict, final)
-        return jsonify({"success": f"{len(album_list)} albums written to albums.json at {dt.now()}"}, 200)
-
-    except Exception as e:
-        logging.debug(f"Exception: {e}")
-        return jsonify({'error': str(e)}), 500
-
-
 def list_music_files(folder):
     filenames = os.listdir(folder.encode("utf-8"))
     out_files = [f.decode('utf-8').encode('utf-8', "surrogatepass").decode('utf-8') for f in filenames]
@@ -264,24 +220,3 @@ def get_audio_file_info(audio):
 
 def upper_first_word(word):
     return f"{word[0].upper()}{word[1:]}"
-
-
-def get_first_audio_file(directory):
-    audio_extensions = ('.mp3', '.wav', '.ogg', '.flac', '.aac')
-    audio_extensions = ['.mp3']
-    case_variant = None
-    #for root, dirs, files in os.walk(directory):
-    for file in os.listdir(directory):
-        file_path = os.path.join(directory, file)
-        if os.path.isfile(file_path):
-            for ext in audio_extensions:
-                if file.endswith(ext):
-                    return file_path
-                if case_variant is None and file.lower().endswith(ext):
-                    case_variant = file_path
-    return case_variant
-
-
-
-
-

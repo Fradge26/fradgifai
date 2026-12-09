@@ -7,16 +7,68 @@ There is no database, ORM, SQL, migration system, account store or persistent pl
 | Data | Shape and lifecycle |
 | --- | --- |
 | Source media | Files grouped into folders below `media/`. Music indexing and playback use `media/music/complete/`. Music tracks are selected by case-insensitive `.mp3` suffix. |
-| Search catalog | `static/json/albums.json` holds `{"albums":[{"artist": "...", "album": "...", "year": 2024, "path": "..."}]}`. Year can also be a tag string or an empty string. Path is relative to the music root, currently written with native OS separators. Search downloads all rows and filters and sorts client-side. |
+| Search catalog | `static/json/albums.json` holds `{"albums":[{"artist": "...", "album": "...", "year": 2024, "path": "..."}]}`. Year can also be a tag string or an empty string. Path is relative to the music root, written with forward slashes. Search downloads all rows and filters and sorts client-side. |
 | Album details | `musicFiles` is a lexically sorted array of filenames, `trackDurations` maps filenames to seconds to three decimal places, `albumArt` is a URL, and `albumInfo` carries `artist` and `album`. Details are computed on every request. |
 | Artwork | Generated filename is the first 12 hex characters of SHA-256 of the absolute album directory with a JPEG suffix. A pre-existing cached file wins. The first folder JPEG is resized to 400×400. An embedded ID3 APIC image is converted to JPEG at source dimensions. If no image is detected, use the tracked fallback where tag parsing permits it. |
 
 ## Index and metadata flow
 
-1. `GET /music/album_list` walks the complete music tree. It examines child directories for a first regular lowercase MP3 and generally emits one row per directory containing a matching file. The music root itself is skipped as an album. Track selection depends on directory enumeration order. The scanner prefers album artist ID3 `TPE2` then track artist `TPE1`, reads `TALB` and `TDRC`, and has generic tag fallbacks and placeholders.
-2. The route builds the full payload in memory and rewrites the public catalog directly. The response reports the count and time, and currently serialises a two-element array because `200` is passed to `jsonify`. There is no automatic initial catalog, incremental update, locking or atomic replacement.
+1. The owner rebuild command scans child directories below the complete music root. It selects the first regular lowercase `.mp3` in filesystem order, falling back to the first regular mixed- or uppercase variant. The music root itself is excluded. The scanner prefers album artist ID3 `TPE2` then track artist `TPE1`, reads `TALB` and `TDRC`, and retains generic tag fallbacks and placeholders.
+2. The command streams rows to a private staging directory beside the destination, flushes and syncs the file, then atomically replaces the catalog on the same filesystem. Flask opens one snapshot per response and sends it with `Cache-Control: private, no-store`. A reader with the previous file open can finish reading it after replacement.
 3. `/music/search` loads the static JSON and DataTables builds the table. Selecting a row opens `/music/play/?path=…`. The homepage builds a separate list from folder modification times and links music entries to the same player. Homepage music scanning starts at `media/music/`, skips directories matched by a downloading-path substring and uses a broader suffix check. Those rules can produce entries the complete-music player cannot resolve.
 4. `/music/album/` resolves the requested directory with `realpath` and `commonpath`, lists tracks and parses each duration with Mutagen. It parses the first enumerated MP3 again for album metadata and artwork. The containment check applies to the requested directory. Individual tracks and artwork have no equivalent containment check. Broad exceptions return raw exception strings and HTTP 500.
+
+## Owner catalog rebuild
+
+Run the following from the checkout with the same media and catalog paths as
+the application. Create the complete music root first, even for an empty library.
+
+```sh
+uv run --locked flask --app flask_app.main music rebuild-catalog
+```
+
+The command is a synchronous local operation. The owner or an ops-controlled
+job needs shell access and write permission on the catalog directory. Give the
+web service read access to the published catalog and keep the directory writable
+only by trusted operators. New catalogs use mode `0640`. Replacements retain
+existing read/write mode bits and take ownership from the writing process and
+filesystem. A shared setgid directory can give both processes the same reader
+group. The listener gateway continues to govern catalog reads. The former
+`/music/album_list` HTTP URL returns 404 for every method. Scheduling remains
+an owner and ops decision.
+
+One writer per resolved destination directory can hold the nonblocking
+filesystem lock. A second invocation exits with status 1 and can retry after
+the first finishes. The command targets Linux and a local filesystem supporting
+directory locks and atomic rename. It exits 0 after publication and reports
+the published and skipped counts. Fatal errors exit nonzero and retain the
+previous catalog if replacement has not occurred. A forced termination before
+replacement can leave a private `.catalog-build-*` staging directory. An
+operator can remove it after confirming no rebuild holds the lock. Keep staging
+directories out of any direct static server aliases or listings.
+
+The scanner bounds work to 250,000 directory entries, 512 MiB per selected
+track and 64 MiB of serialized output. It checks a five-minute deadline during
+the scan and before publication. This is a cooperative deadline. An ops job
+can enforce a process timeout for stalled filesystem or metadata calls.
+Exhausting the scan, output or elapsed-time budget fails the rebuild. Directory
+enumeration or publication errors also fail the rebuild.
+
+Symlink directories are omitted and symlink tracks are skipped. If a selected
+track is unreadable, oversized, unrecognized, has malformed tags, or belongs
+to an unsupported path, its album is omitted and the rest of the scan
+continues. The command reports up to 100 diagnostics with reason and the first
+16 hex characters of SHA-256 of the filesystem-encoded, slash-separated
+root-relative track path. Match that reference locally when investigating.
+Keep this output with owner operations logs. Directory and filesystem error
+messages report a fixed description or an error code.
+
+To check browser rendering and navigation, serve the checkout over loopback
+with `python -m http.server --bind 127.0.0.1 8000` and open
+`http://127.0.0.1:8000/tests/catalog-browser.html` from a checkout with synthetic
+data only. The page uses the bundled DataTables and production search script,
+injects a synthetic catalog, and reports PASS after verifying literal tag text
+and the normalized player URL.
 
 ## Playback flow
 

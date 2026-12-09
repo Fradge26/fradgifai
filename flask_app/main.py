@@ -1,10 +1,12 @@
+import os
 import re
 from pathlib import Path
 
-from flask import Flask, abort, send_from_directory
+from flask import Flask, abort, send_file, send_from_directory
 from werkzeug.security import safe_join
 
 from .api import music_bp
+from .api.catalog import STAGING_PREFIX
 from .home import home_bp
 from .pdf import pdf_bp
 from .video import video_bp
@@ -28,17 +30,22 @@ class FradgifApp(Flask):
         if normalized is None:
             abort(404)
         relative = Path(normalized)
+        if any(part.startswith(STAGING_PREFIX) for part in relative.parts):
+            abort(404)
         if relative == CATALOG_STATIC_PATH:
             try:
-                catalog = catalog_file()
-            except OSError, ValueError:
+                snapshot = catalog_file().open("rb")
+            except (OSError, ValueError):
                 abort(404)
-            return send_from_directory(
-                catalog.parent,
-                catalog.name,
-                mimetype="application/json",
-                max_age=self.get_send_file_max_age(normalized),
-            )
+            try:
+                size = os.fstat(snapshot.fileno()).st_size
+                response = send_file(snapshot, mimetype="application/json", conditional=False)
+                response.content_length = size
+            except BaseException:
+                snapshot.close()
+                raise
+            response.headers["Cache-Control"] = "private, no-store"
+            return response
 
         if relative.is_relative_to(ART_STATIC_DIR):
             artwork = relative.relative_to(ART_STATIC_DIR).as_posix()

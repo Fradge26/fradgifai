@@ -39,7 +39,17 @@ The Ruff commands cover the full checkout. At the issue #1 baseline, `develop` r
 
 ### Isolated sessions
 
-Start `uv run --locked python -m flask_app.dev_session` in each of two terminals. Each process prints its scratch directory and an OS-assigned loopback port. Put synthetic media under the printed directory's `media/`. For example, place synthetic MP3s under `media/music/complete/Example Album/`, visit `/music/album_list` to rebuild, then open `/music/search` on that session's address. The process uses its own catalog and artwork cache, even when path overrides are inherited from the terminal.
+Start `uv run --locked python -m flask_app.dev_session` in each of two terminals. Each process prints its scratch directory and an OS-assigned loopback port. Put synthetic media under the printed directory's `media/`. For example, place synthetic MP3s under `media/music/complete/Example Album/`, run the command below in another terminal to rebuild, then open `/music/search` on that session's address. The process uses its own catalog and artwork cache, even when path overrides are inherited from the terminal.
+
+```sh
+SESSION_DIR=/path/printed/by/dev_session
+FRADGIFAI_MEDIA_DIR="$SESSION_DIR/media" \
+FRADGIFAI_CATALOG_PATH="$SESSION_DIR/catalog/albums.json" \
+    uv run --locked flask --app flask_app.main music rebuild-catalog
+```
+
+See the [owner rebuild contract](library-and-playback.md#owner-catalog-rebuild).
+
 
 Stop each process with Ctrl+C or SIGTERM. Normal shutdown removes its scratch directory and releases its port. If abruptly killed, remove the specific printed scratch directory after confirming the process has exited. The worktree's `.venv` and uv's dependency cache can be reused. Remove the worktree's `.venv` to reset the environment.
 

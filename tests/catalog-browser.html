@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Catalog browser regression</title>
+<pre id="result">Running</pre>
+<iframe title="Search fixture" id="fixture"></iframe>
+<script>
+const iframe = document.querySelector('#fixture');
+const result = document.querySelector('#result');
+window.payload = '<img src=x onerror="window.catalogMarkupRan=true">';
+window.path = 'Collection\\Café & "tones"';
+
+function check(condition, message) {
+    if (!condition) {
+        result.textContent = 'FAIL: ' + message;
+        throw new Error(message);
+    }
+}
+
+iframe.addEventListener('load', function ready() {
+    if (iframe.contentWindow.location.href !== 'about:srcdoc') {
+        return;
+    }
+    iframe.removeEventListener('load', ready);
+    iframe.contentWindow.$(verify);
+});
+
+function verify() {
+    const document = iframe.contentDocument;
+    const row = document.querySelector('#albums tbody tr');
+    check(row !== null, 'Catalog row rendered');
+    for (const cell of Array.from(row.cells).slice(0, 3)) {
+        check(cell.textContent === payload, 'Tags rendered as literal text');
+        check(cell.childElementCount === 0, 'Tag cells contain no elements');
+    }
+    const button = row.querySelector('button.play-button');
+    check(button !== null, 'Play button rendered');
+    check(!iframe.contentWindow.catalogMarkupRan, 'Catalog markup did not execute');
+    iframe.addEventListener('load', () => {
+        const url = new URL(iframe.contentWindow.location.href);
+        check(url.pathname === '/music/play/', 'Play button uses the player route');
+        check(url.searchParams.get('path') === path.replace(/\\/g, '/'), 'Play path round-trips');
+        result.textContent = 'PASS';
+    }, { once: true });
+    button.click();
+}
+
+iframe.srcdoc = `
+    <table id="albums"><thead><tr>
+        <th>Artist</th><th>Album</th><th>Year</th><th>Path</th><th></th>
+    </tr></thead><tbody></tbody></table>
+    <script src="/static/js/jquery-3.7.1.min.js"><\/script>
+    <script src="/static/js/dataTables.min.js"><\/script>
+    <script>
+        $.getJSON = (url, success) => {
+            parent.check(url === '/static/json/albums.json', 'Uses the established catalog URL');
+            success({albums: [{
+                artist: parent.payload, album: parent.payload, year: parent.payload,
+                path: parent.path
+            }]});
+            return $.Deferred().resolve();
+        };
+    <\/script>
+    <script src="/static/js/album-browser.js"><\/script>
+`;
+</script>
