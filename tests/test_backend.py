@@ -6,7 +6,6 @@ from urllib.parse import quote
 
 import pytest
 from PIL import Image
-from requests import Timeout
 
 from generate_fixtures import (
     EMBEDDED_ALBUM,
@@ -40,13 +39,56 @@ def test_clean_bootstrap(backend, tmp_path):
 
 @pytest.mark.parametrize(
     "page",
-    ["/", "/music/play/", "/music/search", "/report", "/whereisluke", "/static/autoindex/header.html"],
+    ["/", "/music/play/", "/music/search", "/static/autoindex/header.html"],
 )
 def test_page_links_to_existing_favicon(backend, page):
     response = backend.get(page)
     assert response.status_code == 200
     assert response.data.count(FAVICON_LINK) == 1
     assert backend.get("/static/icons/favicon.ico").status_code == 200
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "/whereisluke",
+        "/report",
+        "/static/js/luke-map.js",
+        "/static/js/leaflet.js",
+        "/static/css/leaflet.css",
+        "/static/css/images/marker-icon.png",
+        "/static/css/images/layers.png",
+    ],
+)
+def test_retired_feature_urls_return_404(backend, url):
+    assert backend.get(url).status_code == 404
+
+
+def test_shared_navigation_omits_retired_features(backend):
+    navbar_url = "/static/js/add-navbar.js"
+    navbar = backend.get(navbar_url)
+    assert navbar.status_code == 200
+    for url in (
+        "/",
+        "/media/movies/",
+        "/media/tv/",
+        "/music/search",
+        "/media/music/complete/",
+        "/media/sheets/",
+    ):
+        assert f'href="{url}"'.encode() in navbar.data
+    assert b"navbar-burger" in navbar.data
+    retired_urls = (b"/whereisluke", b"/report")
+    for retired in retired_urls:
+        assert retired not in navbar.data
+
+    for url in ("/", "/music/search", "/music/play/", "/static/autoindex/header.html"):
+        page = backend.get(url)
+        assert page.status_code == 200
+        assert navbar_url.encode() in page.data
+        assert b"/static/js/custom-navbar.js" in page.data
+        for retired in retired_urls:
+            assert retired not in page.data
 
 
 def test_catalog_rebuild_replaces_stale_entries(backend, library):
@@ -270,61 +312,6 @@ def test_catalog_preserves_lowercase_metadata_source(tmp_path, monkeypatch):
     monkeypatch.setattr(os, "listdir", lambda directory: names)
 
     assert music.get_first_audio_file(tmp_path) == str(tmp_path / "02 Lower.mp3")
-
-
-@pytest.mark.parametrize(
-    ("removed_logs", "title", "address"),
-    [
-        ((), "Current", "192.0.2.2"),
-        (("access.log",), "Rotated", "192.0.2.4"),
-        (("access.log", "access.log.1"), "Archive 2", "192.0.2.5"),
-    ],
-)
-def test_selects_latest_matching_log(backend, library, monkeypatch, removed_logs, title, address):
-    for name in removed_logs:
-        (library / "logs" / name).unlink()
-
-    location = Mock(status_code=200)
-    location.json.return_value = {"loc": "51.5,-0.1", "city": "Fixture City", "country": "GB"}
-    lookup = Mock(return_value=location)
-    monkeypatch.setattr("requests.get", lookup)
-    response = backend.get("/whereisluke")
-    assert response.status_code == 200
-    assert f"Buzzcocks {title}.mp4".encode() in response.data
-    assert b"Fixture City" in response.data
-    assert response.data.count(FAVICON_LINK) == 1
-    lookup.assert_called_once_with(f"https://ipinfo.io/{address}/geo", timeout=2)
-
-
-@pytest.mark.parametrize("failure", ["timeout", "http", "malformed"])
-def test_location_service_failure_renders_fallback(backend, library, monkeypatch, failure):
-    lookup = Mock()
-    if failure == "timeout":
-        lookup.side_effect = Timeout("synthetic timeout")
-    elif failure == "http":
-        lookup.return_value.status_code = 503
-        lookup.return_value.json.return_value = {
-            "loc": "51.5,-0.1",
-            "city": "Fixture City",
-            "country": "GB",
-        }
-    else:
-        lookup.return_value.status_code = 200
-        lookup.return_value.json.return_value = {"loc": "invalid"}
-    monkeypatch.setattr("requests.get", lookup)
-    response = backend.get("/whereisluke")
-    assert response.status_code == 200
-    assert b"Luke is lost" in response.data
-    lookup.assert_called_once_with("https://ipinfo.io/192.0.2.2/geo", timeout=2)
-
-
-def test_missing_logs_do_not_call_location_service(backend, monkeypatch):
-    lookup = Mock()
-    monkeypatch.setattr("requests.get", lookup)
-    response = backend.get("/whereisluke")
-    assert response.status_code == 200
-    assert b"Luke is lost" in response.data
-    lookup.assert_not_called()
 
 
 @pytest.mark.parametrize("path", [FOLDER_ALBUM, EMBEDDED_ALBUM, UPPERCASE_ALBUM])

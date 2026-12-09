@@ -1,7 +1,6 @@
 """Build the versioned synthetic library in a new, disposable directory."""
 
 import argparse
-import gzip
 import os
 import subprocess
 from pathlib import Path
@@ -33,32 +32,6 @@ def encode_track(path, frequency, album, artist, *, album_artist=None):
     for key, value in metadata.items():
         command.extend(("-metadata", f"{key}={value}"))
     subprocess.run([*command, str(path)], check=True, timeout=30)
-
-
-def write_logs(logs):
-    def entry(address, title, agent="-"):
-        return (
-            f'{address} - - [01/Jan/2000:00:00:00 +0000] '
-            f'"GET /media/{title} HTTP/1.1" 200 123 "-" "{agent}"\n'
-        )
-
-    logs.mkdir()
-    (logs / "access.log").write_text(
-        entry("192.0.2.1", "Buzzcocks%20Earlier.mp4")
-        + entry("192.0.2.2", "Buzzcocks%20Current.mp4")
-        + entry("192.0.2.3", "Buzzcocks%20Crawler.mp4", "Googlebot"),
-        encoding="ascii",
-    )
-    (logs / "access.log.1").write_text(
-        entry("192.0.2.4", "Buzzcocks%20Rotated.mp4"), encoding="ascii"
-    )
-    for number in (10, 2):
-        (logs / f"access.log.{number}.gz").write_bytes(
-            gzip.compress(
-                entry("192.0.2.5", f"Buzzcocks%20Archive%20{number}.mp4").encode("ascii"),
-                mtime=0,
-            )
-        )
 
 
 def generate(root):
@@ -99,8 +72,6 @@ def generate(root):
     pending = music.parent / "downloading/Pending"
     pending.mkdir(parents=True)
     encode_track(pending / "pending.mp3", 220, "Pending", "fixture soloist")
-
-    write_logs(root / "logs")
 
     # The homepage ranks folders by mtime. Give every album a fixed, distinct time.
     for index, path in enumerate(sorted(root.rglob("*"))):

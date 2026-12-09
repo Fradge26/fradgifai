@@ -14,8 +14,8 @@ The human product owner defines requirements, authorises tickets, prioritises wo
 | Path | Responsibility |
 | --- | --- |
 | [flask_app/main.py](flask_app/main.py) | Flask WSGI entry point. Registers the homepage and music blueprints. |
-| [flask_app/paths.py](flask_app/paths.py) | Checkout-relative media and generated-data paths, plus the inherited Apache log path. |
-| [flask_app/home/](flask_app/home/) | Latest-media homepage, inherited log lookup and report placeholder. |
+| [flask_app/paths.py](flask_app/paths.py) | Checkout-relative media and generated-data paths. |
+| [flask_app/home/](flask_app/home/) | Latest-media homepage. |
 | [flask_app/api/](flask_app/api/) | Music routes, MP3 metadata, JSON catalog generation and artwork cache. |
 | [flask_app/templates/](flask_app/templates/) | Jinja HTML pages. |
 | [static/](static/) and [scss/](scss/) | Browser scripts, vendored assets, checked-in CSS and homepage SCSS source. |

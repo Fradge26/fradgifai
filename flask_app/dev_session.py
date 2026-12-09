@@ -21,9 +21,8 @@ def main():
                 "FRADGIFAI_MEDIA_DIR": root / "media",
                 "FRADGIFAI_CATALOG_PATH": root / "catalog" / "albums.json",
                 "FRADGIFAI_ART_DIR": root / "art",
-                "FRADGIFAI_LOG_DIR": root / "logs",
             }
-            for path in (root / "media", root / "catalog", root / "art", root / "logs"):
+            for path in (root / "media", root / "catalog", root / "art"):
                 path.mkdir()
             os.environ.update({key: str(path) for key, path in paths.items()})
 

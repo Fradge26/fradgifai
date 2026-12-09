@@ -11,7 +11,7 @@ FradgifAI remains an anonymous, accountless music streaming application. Listene
 | Chromecast media | Apply the ordinary protected-media policy. A receiver without valid access cannot fetch tracks. Cast can be disabled in hosted releases. |
 | Feature requests and votes | Accept anonymous submissions after gateway entry. Apply separate write limits, duplicate suppression and moderation. Review submissions as untrusted input. Approved work still enters GitHub Issues through the trusted ticket authorisation workflow. |
 | Administration | Separate owner-only authenticated access for catalogue rebuilds, moderation and other administrative actions. Use a distinct credential and session scope. Anonymous cookies convey no admin authority. |
-| Legacy location and logs | Disable the log-derived location route and associated outbound lookups on hosted instances. Limit operational logging to diagnostic and abuse-control needs. |
+| Operational logs | Limit operational logging to diagnostic and abuse-control needs. |
 
 ## Anonymous entry and abuse controls
 
