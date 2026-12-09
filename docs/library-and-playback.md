@@ -93,18 +93,16 @@ The viewer uses PDF.js in the browser. It fetches the original same-origin
 page width, with scrolling, page navigation and zoom controls below the shared
 navbar. Flask renders the viewer page and the media server serves the PDF bytes.
 
-The viewer expects the Apache-2.0-licensed
-[PDF.js 5.4.624 distribution](https://github.com/mozilla/pdf.js/releases/tag/v5.4.624)
-from the `pdfjs-dist@5.4.624` npm package. From that exact package, place
-`LICENSE`, `build/`, `web/`, `cmaps/`, `standard_fonts/`, and `wasm/`
-under `static/vendor/pdfjs/5.4.624/`. Serve ES modules with a JavaScript MIME
-type. The viewer script, worker, and PDF requests use the application origin.
-The media server should serve `application/pdf` and support byte ranges.
+The application ships the PDF.js runtime and its supporting assets under
+`static/vendor/pdfjs/5.4.624/`. A clean checkout serves those files directly,
+including the ES modules with a JavaScript MIME type. The viewer script,
+worker, supporting assets, and PDFs use the application origin.
 
-Verify on desktop Chrome and Chrome for Android using a nested, multipage
-synthetic PDF opened from the autoindex. Check that the first page fits the
-available width, scrolling updates the page number, the page field and arrow
-buttons navigate, and zoom in, zoom out, and Fit width work. On Android, repeat
-after rotation and with the navbar expanded. Confirm that the PDF, worker, and
-other viewer assets load from the same origin and that a range request returns
-HTTP 206 through the media server.
+The vendored files come from the
+[pdfjs-dist 5.4.624 package](https://registry.npmjs.org/pdfjs-dist/5.4.624).
+The source archive has integrity
+`sha512-sm6TxKTtWv1Oh6n3C6J6a8odejb5uO4A4zo/2dgkHuC0iu8ZMAXOezEODkVaoVp8nX1Xzr+0WxFJJmUr45hQzg==`.
+The vendored copy includes the distribution and supporting asset licences.
+
+After deployment, the owner checks inline playback in desktop Chrome and
+Chrome for Android using a nested, multipage PDF opened from the autoindex.

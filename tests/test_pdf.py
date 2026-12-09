@@ -49,13 +49,18 @@ def test_pdf_viewer_passes_encoded_media_url_to_inline_viewer(
         ("build/pdf.worker.mjs", {"text/javascript", "application/javascript"}),
         ("web/pdf_viewer.mjs", {"text/javascript", "application/javascript"}),
         ("web/pdf_viewer.css", {"text/css"}),
+        ("web/images/annotation-note.svg", {"image/svg+xml"}),
+        ("cmaps/78-EUC-H.bcmap", None),
+        ("standard_fonts/LiberationSans-Regular.ttf", None),
+        ("wasm/openjpeg.wasm", {"application/wasm"}),
     ],
 )
 def test_pdf_viewer_serves_pinned_pdfjs_assets(backend, asset, mime_types):
     response = backend.get(f"/static/vendor/pdfjs/5.4.624/{asset}")
 
     assert response.status_code == 200
-    assert response.mimetype in mime_types
+    if mime_types is not None:
+        assert response.mimetype in mime_types
     assert response.data
 
 
