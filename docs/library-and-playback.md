@@ -44,8 +44,7 @@ version 0.4.1, loaded from jsDelivr. Choose **Native browser player** to use
 the browser's supported codecs and containers. Switching stops the previous
 player, and the browser saves the selection locally when storage is available.
 The page uses native playback if JavaScript is disabled, the Movi module fails
-to load, or Movi emits a playback error. **Open video directly** opens the
-original media URL.
+to load, or Movi emits a playback error.
 
 The navbar and video header take their natural height. The active player fits
 the remaining viewport using the video's dimensions once available and refits

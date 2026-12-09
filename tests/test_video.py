@@ -52,7 +52,7 @@ def test_video_page_and_ranged_media(backend, tmp_path, directory, extension, fi
     assert header.end() < page.index('id="video-playback"')
     source = re.search(r'<video id="native-player" src="([^"]+)" controls', page)[1]
     assert source == f"/media/{directory}/Season%201/{filename_url}"
-    assert f'href="{source}">Open video directly</a>' in header[1]
+    assert f'href="{source}"' not in page
 
     # Supply the same public media path as Apache without reaching outside CI.
     media_app = Flask(__name__, static_folder=None)
