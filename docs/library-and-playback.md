@@ -39,20 +39,23 @@ root. Invalid paths return HTTP 400. Missing or inaccessible files return HTTP
 404. The media server supplies the same-origin video bytes at the existing
 `/media/` URL and must support byte ranges for seeking.
 
-The page loads [Movi Player](https://moviplayer.com/docs/guide/custom-element)
-version 0.4.1 from jsDelivr. The native video element remains available when
-JavaScript or the module fails to load and returns when Movi emits a playback
-error. **Open video directly** uses the same URL as the Apache directory
-listing. Native playback depends on the browser's supported codecs and
-containers.
+The player menu defaults to [Movi Player](https://moviplayer.com/docs/guide/custom-element)
+version 0.4.1, loaded from jsDelivr. Choose **Native browser player** to use
+the browser's supported codecs and containers. Switching stops the previous
+player, and the browser saves the selection locally when storage is available.
+The page uses native playback if JavaScript is disabled, the Movi module fails
+to load, or Movi emits a playback error. **Open video directly** opens the
+original media URL.
 
 The offline CI suite (`tests/test_video.py`) generates H.264/AAC MP4 and MKV
 clips and checks the player page, encoded media URLs, partial HTTP responses and
 FFmpeg decoding after a seek. For browser verification, serve representative
 MP4 and MKV clips from a scratch media root over HTTPS or loopback with range
 support. Open each through the player route and check picture, audio, seeking,
-volume, fullscreen and layout at desktop and mobile widths. Block jsDelivr and
-reload the MP4 page to check native playback and the direct link.
+volume, fullscreen and layout at desktop and mobile widths. Switch players
+while a clip is playing and check that playback stops and only the selected
+player is shown. Reload to verify the saved choice. With Movi selected, block
+jsDelivr and reload the MP4 page to check native playback and the direct link.
 
 ## Compatibility points
 

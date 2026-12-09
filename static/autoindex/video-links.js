@@ -19,11 +19,7 @@ if (/^\/media\/(movies|tv)\//.test(window.location.pathname)) {
             continue;
         }
 
-        const playerLink = document.createElement("a");
         const query = new URLSearchParams({ file: path });
-        playerLink.href = `/video/player?${query}`;
-        playerLink.textContent = "Open in Movi Player";
-        playerLink.setAttribute("aria-label", `Open ${link.textContent} in Movi Player`);
-        link.after(" ", playerLink);
+        link.href = `/video/player?${query}`;
     }
 }

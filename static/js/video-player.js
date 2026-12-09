@@ -1,13 +1,52 @@
+const container = document.getElementById("video-playback");
+const choice = document.getElementById("video-player-choice");
+const select = document.getElementById("video-player-select");
 const nativePlayer = document.getElementById("native-player");
+const mediaUrl = nativePlayer.src;
+const preferenceKey = "fradgifai.videoPlayer";
+let selectionVersion = 0;
 
-async function loadMoviPlayer() {
-    try {
-        await import("https://cdn.jsdelivr.net/npm/movi-player@0.4.1/dist/element.js");
-    } catch {
+function showNativePlayer() {
+    select.value = "native";
+    if (nativePlayer.parentElement !== container) {
+        nativePlayer.src = mediaUrl;
+        // Removing Movi invokes its custom element teardown.
+        container.replaceChildren(nativePlayer);
+    }
+}
+
+async function showSelectedPlayer() {
+    const version = ++selectionVersion;
+    if (select.value === "native") {
+        showNativePlayer();
         return;
     }
 
-    if (!customElements.get("movi-player") || !nativePlayer.paused || nativePlayer.played.length) {
+    if (nativePlayer.parentElement === container) {
+        nativePlayer.pause();
+        nativePlayer.removeAttribute("src");
+        nativePlayer.load();
+    }
+
+    const loading = document.createElement("p");
+    loading.setAttribute("role", "status");
+    loading.textContent = "Loading Movi Player…";
+    container.replaceChildren(loading);
+
+    try {
+        await import("https://cdn.jsdelivr.net/npm/movi-player@0.4.1/dist/element.js");
+    } catch {
+        if (version === selectionVersion) {
+            showNativePlayer();
+        }
+        return;
+    }
+
+    if (version !== selectionVersion) {
+        return;
+    }
+    if (!customElements.get("movi-player")) {
+        showNativePlayer();
         return;
     }
 
@@ -15,9 +54,31 @@ async function loadMoviPlayer() {
     player.setAttribute("controls", "");
     player.setAttribute("playsinline", "");
     player.setAttribute("theme", "dark");
-    player.setAttribute("src", nativePlayer.src);
-    player.addEventListener("error", () => player.replaceWith(nativePlayer), { once: true });
-    nativePlayer.replaceWith(player);
+    player.setAttribute("src", mediaUrl);
+    player.addEventListener("error", () => {
+        if (player.parentElement === container) {
+            showNativePlayer();
+        }
+    }, { once: true });
+    container.replaceChildren(player);
 }
 
-loadMoviPlayer();
+try {
+    if (localStorage.getItem(preferenceKey) === "native") {
+        select.value = "native";
+    }
+} catch {
+    // The selector still works when browser storage is unavailable.
+}
+
+select.addEventListener("change", () => {
+    try {
+        localStorage.setItem(preferenceKey, select.value);
+    } catch {
+        // Keep the selection for this page even when it cannot be saved.
+    }
+    showSelectedPlayer();
+});
+
+choice.hidden = false;
+showSelectedPlayer();
