@@ -206,7 +206,7 @@ def test_shared_navbar_styles_keep_logo_full_size_and_square(filename):
     css = (APP_ROOT / "static/css" / filename).read_text(encoding="utf-8-sig")
     assert re.search(r"\.navbar\s*\{\s*--bulma-navbar-height:\s*3rem;", css)
     assert re.search(
-        r"\.navbar-brand\s*>\s*a\.navbar-item\s*\{\s*padding-block:\s*0;?\s*\}",
+        r"\.navbar-brand\s*>\s*a\.navbar-item\s*\{\s*padding:\s*0;?\s*\}",
         css,
     )
     assert re.search(r"\.logo-height\s*\{\s*max-height:\s*3rem;?\s*\}", css)

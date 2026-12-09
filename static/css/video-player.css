@@ -12,11 +12,11 @@
 }
 
 .video-player-container {
-    --video-gutter: 0.5rem;
     display: flex;
     flex: 1;
     flex-direction: column;
     min-height: 0;
+    padding: 0 var(--page-gutter) var(--page-gutter);
     text-align: center;
     overflow-wrap: anywhere;
 }
@@ -27,7 +27,7 @@
     flex: none;
     align-items: center;
     gap: 0.25rem 0.5rem;
-    padding: 0.25rem var(--video-gutter);
+    padding-block: 0.25rem;
     text-align: left;
 }
 
@@ -55,7 +55,6 @@
     flex: 1;
     place-items: center;
     container-type: size;
-    margin: 0 var(--video-gutter) var(--video-gutter);
     /* Keep room for playback controls when the page header fills a short viewport. */
     min-height: 6rem;
 }

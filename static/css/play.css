@@ -20,13 +20,14 @@ body {
 
 .player-container {
     background-color: #f9f9f9;
-    padding: 1rem;
+    box-sizing: border-box;
+    padding: var(--page-gutter);
     border-radius: 10px;
     box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
     text-align: center;
     max-width: 400px;
-    width: 100%;
-    margin: 0.5rem auto;
+    width: calc(100% - 2 * var(--page-gutter));
+    margin: var(--page-gutter) auto;
 }
 
 .player-container h1 {
