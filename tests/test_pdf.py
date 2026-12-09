@@ -43,6 +43,23 @@ def test_pdf_viewer_passes_encoded_media_url_to_inline_viewer(
 
 
 @pytest.mark.parametrize(
+    ("asset", "mime_types"),
+    [
+        ("build/pdf.mjs", {"text/javascript", "application/javascript"}),
+        ("build/pdf.worker.mjs", {"text/javascript", "application/javascript"}),
+        ("web/pdf_viewer.mjs", {"text/javascript", "application/javascript"}),
+        ("web/pdf_viewer.css", {"text/css"}),
+    ],
+)
+def test_pdf_viewer_serves_pinned_pdfjs_assets(backend, asset, mime_types):
+    response = backend.get(f"/static/vendor/pdfjs/5.4.624/{asset}")
+
+    assert response.status_code == 200
+    assert response.mimetype in mime_types
+    assert response.data
+
+
+@pytest.mark.parametrize(
     "path",
     [
         "",
