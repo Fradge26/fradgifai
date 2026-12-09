@@ -53,9 +53,11 @@ player, and the browser saves the selection locally when storage is available.
 The page uses native playback if JavaScript is disabled, the Movi module fails
 to load, or Movi emits a playback error.
 
-The navbar and video header take their natural height. The active player fits
-the remaining viewport using the video's dimensions once available and refits
-when the viewport changes. Fullscreen is handled by the selected player.
+The navbar and video header take their natural height. The title and player
+menu start at the left gutter and share a row when space permits. The menu
+wraps as a unit. The playback area has matching `0.5rem` left, right and
+bottom gutters. The active player fits inside that area using the video's
+dimensions once available. Fullscreen is handled by the selected player.
 
 The offline CI suite (`tests/test_video.py`) generates H.264/AAC MP4 and MKV
 clips and checks the player page, encoded media URLs, partial HTTP responses and
@@ -66,11 +68,15 @@ volume and fullscreen. For both players, use a 4:3 clip and a portrait clip
 to check that the picture stays whole and reaches either the width or height
 limit after metadata loads. Resize a desktop window across those limits,
 rotate a mobile viewport, and check the fit again after exiting fullscreen.
-Check that the navbar and header remain visible in an ordinary desktop
-viewport without scrolling. Switch players
-while a clip is playing and check that playback stops and only the selected
-player is shown. Reload to verify the saved choice. With Movi selected, block
-jsDelivr and reload the MP4 page to check native playback and the direct link.
+For both players, check that the title and menu share a left-aligned row on
+desktop and that the menu moves below the title on a narrow viewport when
+needed. Use a long filename without spaces to check for horizontal scrolling.
+Check the three gutters and confirm that the controls remain reachable by
+scrolling in a short viewport. Disable JavaScript and reload to check the
+title and native playback layout with the menu hidden. Switch players while a
+clip is playing and check that playback stops and only the selected player is
+shown. Reload to verify the saved choice. With Movi selected, block jsDelivr
+and reload the MP4 page to check native playback and the direct link.
 
 ## Compatibility points
 
