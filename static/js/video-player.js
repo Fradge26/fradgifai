@@ -6,13 +6,29 @@ const mediaUrl = nativePlayer.src;
 const preferenceKey = "fradgifai.videoPlayer";
 let selectionVersion = 0;
 
+function setVideoRatio(player, width, height) {
+    const ratio = width / height;
+    if (width > 0 && height > 0 && Number.isFinite(ratio)) {
+        player.style.setProperty("--video-ratio", ratio);
+    }
+}
+
+function sizeNativePlayer() {
+    setVideoRatio(nativePlayer, nativePlayer.videoWidth, nativePlayer.videoHeight);
+}
+
+nativePlayer.addEventListener("loadedmetadata", sizeNativePlayer);
+nativePlayer.addEventListener("resize", sizeNativePlayer);
+
 function showNativePlayer() {
     select.value = "native";
+    nativePlayer.preload = "metadata";
     if (nativePlayer.parentElement !== container) {
         nativePlayer.src = mediaUrl;
         // Removing Movi invokes its custom element teardown.
         container.replaceChildren(nativePlayer);
     }
+    sizeNativePlayer();
 }
 
 async function showSelectedPlayer() {
@@ -54,7 +70,14 @@ async function showSelectedPlayer() {
     player.setAttribute("controls", "");
     player.setAttribute("playsinline", "");
     player.setAttribute("theme", "dark");
+    player.setAttribute("objectfit", "contain");
     player.setAttribute("src", mediaUrl);
+    // Movi reports dimensions here for both its canvas and native playback paths.
+    player.addEventListener("resize", ({ detail }) => {
+        if (detail) {
+            setVideoRatio(player, detail.width, detail.height);
+        }
+    });
     player.addEventListener("error", () => {
         if (player.parentElement === container) {
             showNativePlayer();
