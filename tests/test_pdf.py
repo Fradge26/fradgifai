@@ -3,7 +3,7 @@ import pytest
 
 @pytest.mark.parametrize("directory", ["", "sheets/Book 1/", "music/complete/"])
 @pytest.mark.parametrize("extension", ["pdf", "PdF"])
-def test_pdf_viewer_renders_encoded_embed_without_header_or_direct_link(
+def test_pdf_viewer_passes_encoded_media_url_to_inline_viewer(
     backend, tmp_path, directory, extension
 ):
     filename = f"Café <score> #+%?.{extension}"
@@ -22,12 +22,18 @@ def test_pdf_viewer_renders_encoded_embed_without_header_or_direct_link(
     url = f"/media/{directory.replace(' ', '%20')}Caf%C3%A9%20%3Cscore%3E%20%23%2B%25%3F.{extension}"
     assert f"<title>{title}</title>" in page
     assert "<h1" not in page
-    assert f'<iframe src="{url}" title="{title}"></iframe>' in page
+    assert f'data-pdf-url="{url}"' in page
+    assert "<iframe" not in page
+    assert 'aria-label="PDF controls"' in page
+    assert 'class="pdfViewer"' in page
+    assert "/static/vendor/pdfjs/5.4.624/web/pdf_viewer.css" in page
+    assert 'data-pdfjs-root="/static/vendor/pdfjs/5.4.624/"' in page
     assert f'href="{url}"' not in page
     assert "Open PDF directly" not in page
     for asset in (
         "/static/css/homepage.min.css",
         "/static/css/pdf-viewer.css",
+        "/static/js/pdf-viewer.mjs",
         "/static/icons/favicon.ico",
         "/static/js/add-navbar.js",
         "/static/js/custom-navbar.js",
