@@ -94,10 +94,19 @@ is always available, including on mobile browsers without inline PDF support.
 The viewer and media URLs should use the existing media access policy. Flask
 renders the page and the media server continues to serve the file bytes.
 
-The media server must serve PDFs inline as `application/pdf` and permit
-same-origin framing of those PDF responses. The inherited Apache reference
-sets `X-Frame-Options: DENY`, which prevents the embed. The managed deployment
-needs a PDF-only framing policy such as `SAMEORIGIN`, together with a viewer
-Content Security Policy that permits same-origin frames. Keep the existing
-access rules on both routes. Verify a nested autoindex link, desktop embedding,
-and the direct-file fallback on a mobile browser against the managed policy.
+The Apache virtual host references set `X-Frame-Options: SAMEORIGIN` for PDF
+file responses under `/media/` and retain `DENY` elsewhere. Carry the framing
+directives into the managed Apache virtual hosts in `fradgifai-ops` so reprovisioning
+preserves them. Serve the files inline as `application/pdf`, keep the existing
+access rules on both routes, and keep the viewer's Content Security Policy
+permitting same-origin frames.
+
+Configure Nginx Proxy Manager to pass Apache's `X-Frame-Options` through.
+Remove any rule at the proxy that hides or adds that header, and check that
+any proxy Content Security Policy allows the viewer's same-origin frame.
+After provisioning, verify through the public proxy that a nested PDF returns
+exactly one `X-Frame-Options: SAMEORIGIN` header on a normal GET and a
+single-range GET. Check that a missing PDF, a non-PDF media file, and the
+viewer page each return `X-Frame-Options: DENY`. Open a nested PDF from the
+autoindex in a desktop browser and confirm the document renders inside the
+viewer. Check the direct-file fallback on a mobile browser.
