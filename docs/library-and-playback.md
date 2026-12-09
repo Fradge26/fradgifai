@@ -88,27 +88,21 @@ regular PDF files below the configured media root and rejects symlinks below
 that root. Malformed paths return HTTP 400. Missing or inaccessible files return
 HTTP 404.
 
-The browser's native PDF viewer loads the original same-origin `/media/` URL
-in a frame that fills the available viewport below the shared navbar. The
-filename appears in the browser tab title. Inline rendering depends on the
-browser's PDF support.
-The viewer and media URLs should use the existing media access policy. Flask
-renders the page and the media server continues to serve the file bytes.
+The viewer uses PDF.js in the browser. It fetches the original same-origin
+`/media/` URL under the existing media access policy. The document starts at
+page width, with scrolling, page navigation and zoom controls below the shared
+navbar. Flask renders the viewer page and the media server serves the PDF bytes.
 
-The Apache virtual host references set `X-Frame-Options: SAMEORIGIN` for PDF
-file responses under `/media/` and retain `DENY` elsewhere. Carry the framing
-directives into the managed Apache virtual hosts in `fradgifai-ops` so reprovisioning
-preserves them. Serve the files inline as `application/pdf`, keep the existing
-access rules on both routes, and keep the viewer's Content Security Policy
-permitting same-origin frames.
+The application ships the PDF.js runtime and its supporting assets under
+`static/vendor/pdfjs/5.4.624/`. A clean checkout serves those files directly,
+including the ES modules with a JavaScript MIME type. The viewer script,
+worker, supporting assets, and PDFs use the application origin.
 
-Configure Nginx Proxy Manager to pass Apache's `X-Frame-Options` through.
-Remove any rule at the proxy that hides or adds that header, and check that
-any proxy Content Security Policy allows the viewer's same-origin frame.
-After provisioning, verify through the public proxy that a nested PDF returns
-exactly one `X-Frame-Options: SAMEORIGIN` header on a normal GET and a
-single-range GET. Check that a missing PDF, a non-PDF media file, and the
-viewer page each return `X-Frame-Options: DENY`. Open a nested PDF from the
-autoindex in a desktop browser and confirm the document renders inside the
-viewer. Check the frame layout on a mobile viewport with the navbar collapsed
-and expanded.
+The vendored files come from the
+[pdfjs-dist 5.4.624 package](https://registry.npmjs.org/pdfjs-dist/5.4.624).
+The source archive has integrity
+`sha512-sm6TxKTtWv1Oh6n3C6J6a8odejb5uO4A4zo/2dgkHuC0iu8ZMAXOezEODkVaoVp8nX1Xzr+0WxFJJmUr45hQzg==`.
+The vendored copy includes the distribution and supporting asset licences.
+
+After deployment, the owner checks inline playback in desktop Chrome and
+Chrome for Android using a nested, multipage PDF opened from the autoindex.
