@@ -7,26 +7,27 @@
     <title>{{ filename }}</title>
     {% include "favicon.html" %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/homepage.min.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/play.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/video-player.css') }}">
     <script src="{{ url_for('static', filename='js/add-navbar.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/custom-navbar.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/video-player.js') }}" type="module"></script>
 </head>
-<body>
-    <main class="player-container video-player-container">
-        <h1>{{ filename }}</h1>
-        <label id="video-player-choice" hidden>
-            Player
-            <select id="video-player-select">
-                <option value="movi" selected>Movi Player</option>
-                <option value="native">Native browser player</option>
-            </select>
-        </label>
+<body class="video-page">
+    <main class="video-player-container">
+        <header>
+            <h1>{{ filename }}</h1>
+            <label id="video-player-choice" hidden>
+                Player
+                <select id="video-player-select">
+                    <option value="movi" selected>Movi Player</option>
+                    <option value="native">Native browser player</option>
+                </select>
+            </label>
+            <a href="{{ media_url }}">Open video directly</a>
+        </header>
         <div id="video-playback">
             <video id="native-player" src="{{ media_url }}" controls playsinline preload="none"></video>
         </div>
-        <p><a href="{{ media_url }}">Open video directly</a></p>
     </main>
 </body>
 </html>

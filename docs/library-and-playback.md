@@ -47,12 +47,21 @@ The page uses native playback if JavaScript is disabled, the Movi module fails
 to load, or Movi emits a playback error. **Open video directly** opens the
 original media URL.
 
+The navbar and video header take their natural height. The active player fits
+the remaining viewport using the video's dimensions once available and refits
+when the viewport changes. Fullscreen is handled by the selected player.
+
 The offline CI suite (`tests/test_video.py`) generates H.264/AAC MP4 and MKV
 clips and checks the player page, encoded media URLs, partial HTTP responses and
 FFmpeg decoding after a seek. For browser verification, serve representative
 MP4 and MKV clips from a scratch media root over HTTPS or loopback with range
 support. Open each through the player route and check picture, audio, seeking,
-volume, fullscreen and layout at desktop and mobile widths. Switch players
+volume and fullscreen. For both players, use a 4:3 clip and a portrait clip
+to check that the picture stays whole and reaches either the width or height
+limit after metadata loads. Resize a desktop window across those limits,
+rotate a mobile viewport, and check the fit again after exiting fullscreen.
+Check that the navbar and header remain visible in an ordinary desktop
+viewport without scrolling. Switch players
 while a clip is playing and check that playback stops and only the selected
 player is shown. Reload to verify the saved choice. With Movi selected, block
 jsDelivr and reload the MP4 page to check native playback and the direct link.

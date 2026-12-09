@@ -1,24 +1,59 @@
+.video-page {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+}
+
+.video-page > .navbar {
+    flex: none;
+    z-index: 1000;
+}
+
 .video-player-container {
-    box-sizing: border-box;
-    width: calc(100% - 1rem);
-    max-width: 64rem;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    text-align: center;
     overflow-wrap: anywhere;
+}
+
+.video-player-container header {
+    flex: none;
+    padding: 0.25rem 0.5rem;
+}
+
+.video-player-container h1 {
+    font-size: 1.25rem;
 }
 
 #video-player-choice select {
     color-scheme: dark;
     font: inherit;
     max-width: 100%;
-    margin: 0 0 0.5rem 0.25rem;
+    margin: 0 0.5rem 0 0.25rem;
 }
 
-.video-player-container video,
-.video-player-container movi-player {
+#video-playback {
+    display: grid;
+    flex: 1;
+    place-items: center;
+    container-type: size;
+    /* Keep room for playback controls when the page header fills a short viewport. */
+    min-height: 6rem;
+}
+
+#video-playback > :is(video, movi-player) {
     display: block;
-    width: 100%;
-    aspect-ratio: 16 / 9;
-    border-radius: 5px;
     background-color: #000;
+    object-fit: contain;
+}
+
+#video-playback > :is(video, movi-player):not(:fullscreen) {
+    width: min(100cqw, calc(100cqh * var(--video-ratio, 1.777778)));
+    height: min(100cqh, calc(100cqw / var(--video-ratio, 1.777778)));
 }
 
 .video-player-container movi-player {
