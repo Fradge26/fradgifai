@@ -25,6 +25,30 @@ The player constructs same-origin URLs below `/media/music/complete/` using the 
 
 The Cast sender builds a queue of the same track URLs, with the chosen start index and the default receiver. Cast has its own media/session state, listener and polling paths. The sender supports pause/resume, queue navigation and seek, while the slider controls local Howler volume. End-of-track behavior, handoff on load failure and session disconnect require browser verification. A sender API stub can exercise control logic. Receiver codec support, secure context, receiver reachability and real-device behavior require separate validation.
 
+## Video player
+
+Open `/video/player?file=/media/movies/Example.mkv` with a single URL-encoded
+`file` parameter. Flask checks for a regular video file under `/media/movies/`
+or `/media/tv/` in the configured media root and rejects symlinks below that
+root. Invalid paths return HTTP 400. Missing or inaccessible files return HTTP
+404. The media server supplies the same-origin video bytes at the existing
+`/media/` URL and must support byte ranges for seeking.
+
+The page loads [Movi Player](https://moviplayer.com/docs/guide/custom-element)
+version 0.4.1 from jsDelivr. The native video element remains available when
+JavaScript or the module fails to load and returns when Movi emits a playback
+error. **Open video directly** uses the same URL as the Apache directory
+listing. Native playback depends on the browser's supported codecs and
+containers.
+
+The offline CI suite (`tests/test_video.py`) generates H.264/AAC MP4 and MKV
+clips and checks the player page, encoded media URLs, partial HTTP responses and
+FFmpeg decoding after a seek. For browser verification, serve representative
+MP4 and MKV clips from a scratch media root over HTTPS or loopback with range
+support. Open each through the player route and check picture, audio, seeking,
+volume, fullscreen and layout at desktop and mobile widths. Block jsDelivr and
+reload the MP4 page to check native playback and the direct link.
+
 ## Compatibility points
 
 - Keep the distinction between URL segments and filesystem paths. In the Windows smoke check the catalog and artwork URLs contained backslashes. End-to-end browser behavior remains unmeasured.
