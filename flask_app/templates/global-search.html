@@ -13,63 +13,7 @@
 <body>
     <main class="content home-content global-search">
         <h1>Search</h1>
-        <form class="global-search-form" method="get" action="{{ url_for('search.search') }}">
-            <label for="search-query">Search the media libraries</label>
-            <div class="global-search-input">
-                <input class="input" id="search-query" type="search" name="q" value="{{ query }}" maxlength="200">
-                {% if selected != "all" %}
-                    <input type="hidden" name="type" value="{{ selected }}">
-                {% endif %}
-                <button class="button is-link" type="submit">Search</button>
-            </div>
-        </form>
-        <nav class="global-search-filters" aria-label="Media type">
-            <a href="{{ url_for('search.search', q=query) }}"{% if selected == "all" %} aria-current="page"{% endif %}>All</a>
-            {% for key, label in groups.items() %}
-                <a href="{{ url_for('search.search', q=query, type=key) }}"{% if selected == key %} aria-current="page"{% endif %}>{{ label }}</a>
-            {% endfor %}
-        </nav>
-        {% if not available %}
-            <p>The search index is unavailable.</p>
-        {% elif query %}
-            {% for section in sections %}
-                <section aria-labelledby="results-{{ section.key }}">
-                    <h2 id="results-{{ section.key }}">{{ groups[section.key] }}</h2>
-                    {% if not section.rows %}
-                        <p>No matches.</p>
-                    {% else %}
-                        <ul class="global-search-results">
-                            {% for row, href in section.rows %}
-                                {% if section.key == "albums" %}
-                                    <li>
-                                        <a href="{{ href }}">{{ row.album }}</a>
-                                        <span>{{ row.artist }}{% if row.year %} · {{ row.year }}{% endif %}</span>
-                                    </li>
-                                {% else %}
-                                    <li>
-                                        <a href="{{ href }}">{{ row.filename }}</a>
-                                        <span>{{ row.path.rsplit("/", 1)[0] }}</span>
-                                    </li>
-                                {% endif %}
-                            {% endfor %}
-                        </ul>
-                        {% if selected == "all" and section.pages > 1 %}
-                            <a href="{{ url_for('search.search', q=query, type=section.key) }}">View all {{ section.count }} {{ groups[section.key] }} matches</a>
-                        {% elif selected != "all" and section.pages > 1 %}
-                            <nav aria-label="Result pages" class="global-search-filters">
-                                {% if section.page > 1 %}
-                                    <a href="{{ url_for('search.search', q=query, type=section.key, page=section.page - 1) }}">Previous</a>
-                                {% endif %}
-                                <span>Page {{ section.page }} of {{ section.pages }}</span>
-                                {% if section.page < section.pages %}
-                                    <a href="{{ url_for('search.search', q=query, type=section.key, page=section.page + 1) }}">Next</a>
-                                {% endif %}
-                            </nav>
-                        {% endif %}
-                    {% endif %}
-                </section>
-            {% endfor %}
-        {% endif %}
+        {% include "global-search-component.html" %}
     </main>
 </body>
 </html>

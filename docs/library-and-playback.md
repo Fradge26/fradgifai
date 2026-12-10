@@ -19,6 +19,12 @@ There is no database, ORM, SQL, migration system, account store or persistent pl
 3. `/search` links to the existing album player, video player, or PDF viewer. `/music/search` still loads the album JSON and uses DataTables. Latest Media is built separately from folder modification times when its sections are opened.
 4. `/music/album/` resolves the requested directory with `realpath` and `commonpath`, lists tracks and parses each duration with Mutagen. It parses the first enumerated MP3 again for album metadata and artwork. The containment check applies to the requested directory. Individual tracks and artwork have no equivalent containment check. Broad exceptions return raw exception strings and HTTP 500.
 
+The homepage Search section serves results at `/?q=…` and keeps filters and
+pagination on the homepage. The navbar magnifying glass submits to
+`/search?q=…` from any page. Both use the same snapshot and accept `q`, `type`,
+and `page`. The navbar uses the locally served, Apache-licensed
+[Google Material Symbols Outlined Search icon](https://fonts.gstatic.com/s/i/short-term/release/materialsymbolsoutlined/search/default/24px.svg).
+
 ## Playback flow
 
 The homepage loads each Latest Media category when it opens. The scan stops
