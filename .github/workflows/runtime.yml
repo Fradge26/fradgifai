@@ -5,6 +5,7 @@ on:
     branches:
       - develop
       - 'automation/issue-*'
+      - 'feature/local-dev*'
 
 permissions:
   contents: read
