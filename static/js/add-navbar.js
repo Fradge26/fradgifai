@@ -1,7 +1,12 @@
+const navbarStylesheet = document.createElement("link");
+navbarStylesheet.rel = "stylesheet";
+navbarStylesheet.href = "/static/css/navbar.css";
+document.head.appendChild(navbarStylesheet);
+
 document.addEventListener("DOMContentLoaded", () => {
     // Create a navbar container
     const navbar = document.createElement("nav");
-    navbar.className = "navbar is-dark";
+    navbar.className = "navbar is-dark fradgifai-navbar";
     navbar.innerHTML = `
         <div class="navbar-brand">
             <a class="navbar-item" href="/">
@@ -23,12 +28,13 @@ document.addEventListener("DOMContentLoaded", () => {
                 <div class="navbar-item has-dropdown is-hoverable">
                     <a class="navbar-link" href="/media/music/complete/">Music</a>
                     <div class="navbar-dropdown">
-                        <a class="navbar-item" href="/music/search">Search</a>
+                        <a class="navbar-item" href="/search?type=albums">Search</a>
                         <a class="navbar-item" href="/media/music/complete/">Directory</a>
                     </div>
                 </div>
 
                 <a class="navbar-item" href="/media/sheets/">Sheet Music</a>
+                <a class="navbar-item" href="/search">Search</a>
             </div>
         </div>
     `;

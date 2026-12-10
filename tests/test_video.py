@@ -45,7 +45,7 @@ def test_video_page_and_ranged_media(backend, tmp_path, directory, extension, fi
     assert backend.get("/static/css/video-player.css").status_code == 200
     selector = re.search(r'<select id="video-player-select">(.*?)</select>', page, re.DOTALL)[1]
     assert '<option value="movi" selected>Movi Player</option>' in selector
-    assert '<option value="native">Native browser player</option>' in selector
+    assert '<option value="native">Browser player</option>' in selector
     header = re.search(r"<header>(.*?)</header>", page, re.DOTALL)
     assert "<h1>Café &lt;clip&gt; #+%" in header[1]
     assert 'id="video-player-select"' in header[1]

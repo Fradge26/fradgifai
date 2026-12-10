@@ -6,7 +6,7 @@ import pytest
 def test_pdf_viewer_passes_encoded_media_url_to_inline_viewer(
     backend, tmp_path, directory, extension
 ):
-    filename = f"Café <score> #+%?.{extension}"
+    filename = f"Café & score #+%.{extension}"
     pdf = tmp_path / "media" / directory / filename
     pdf.parent.mkdir(parents=True)
     pdf.write_bytes(b"%PDF-1.7\n")
@@ -18,17 +18,18 @@ def test_pdf_viewer_passes_encoded_media_url_to_inline_viewer(
     assert response.status_code == 200
     assert response.headers["Referrer-Policy"] == "no-referrer"
     page = response.get_data(as_text=True)
-    title = f"Café &lt;score&gt; #+%?.{extension}"
-    url = f"/media/{directory.replace(' ', '%20')}Caf%C3%A9%20%3Cscore%3E%20%23%2B%25%3F.{extension}"
+    title = f"Café &amp; score #+%.{extension}"
+    url = f"/media/{directory.replace(' ', '%20')}Caf%C3%A9%20%26%20score%20%23%2B%25.{extension}"
     assert f"<title>{title}</title>" in page
     assert "<h1" not in page
     assert f'data-pdf-url="{url}"' in page
     assert "<iframe" not in page
     assert 'aria-label="PDF controls"' in page
+    assert '<button type="button" id="pdf-fit-page">Fit page</button>' in page
     assert 'class="pdfViewer"' in page
     assert "/static/vendor/pdfjs/5.4.624/web/pdf_viewer.css" in page
     assert 'data-pdfjs-root="/static/vendor/pdfjs/5.4.624/"' in page
-    assert f'href="{url}"' not in page
+    assert f'href="{url}" download="{title}">Download PDF</a>' in page
     assert "Open PDF directly" not in page
     for asset in (
         "/static/css/homepage.min.css",

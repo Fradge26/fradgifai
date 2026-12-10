@@ -13,7 +13,7 @@
     <script src="https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1" async></script>
 </head>
 <body>
-    <div class="player-container">
+    <div class="player-container" data-tooltips="off">
         <div id="artist-album-info">
             <h2 id="artist-name"></h2>
             <h2 id="album-name"></h2>
@@ -22,33 +22,63 @@
         <img id="album-art" src="" alt="Album Art" class="album-art">
 
         <div class="controls">
-            <button id="cast-button" aria-label="Cast to device">
-                <google-cast-launcher></google-cast-launcher>
-            </button>
-            <button aria-label="Previous Track">
+            <button aria-label="Previous Track" data-tooltip="Previous track">
                 <img src="/static/icons/skip_previous_37dp_007BFF_FILL0_wght700_GRAD0_opsz40.svg" alt="Previous">
             </button>
-            <button aria-label="Play / Pause">
+            <button id="play-pause-button" aria-label="Play / Pause" data-tooltip="Play">
                 <img src="/static/icons/play_pause_37dp_007BFF_FILL0_wght700_GRAD0_opsz40.svg" id="play-pause-icon" alt="Play">
                 <span id="play-pause-text" class="no-text">Play / Pause</span>
             </button>
-            <button aria-label="Next Track">
+            <button aria-label="Next Track" data-tooltip="Next track">
                 <img src="/static/icons/skip_next_37dp_007BFF_FILL0_wght700_GRAD0_opsz40.svg" alt="Next">
             </button>
+            <div class="player-options">
+                <button type="button" id="player-options-button" aria-label="More options" data-tooltip="More options"
+                        aria-expanded="false" aria-controls="player-options-panel">
+                    <img src="{{ url_for('static', filename='icons/more_vert_40dp_007BFF_FILL0_wght700_GRAD0_opsz40.svg') }}" alt="">
+                </button>
+                <div id="player-options-panel" hidden>
+                    <button type="button" class="player-option-action" id="cast-button"
+                            aria-label="Cast to device" data-tooltip="Cast to device">
+                        <google-cast-launcher></google-cast-launcher>
+                    </button>
+                    <span class="player-option-action cast-unavailable" role="img" aria-label="Cast unavailable"
+                          tabindex="0" data-tooltip="Cast unavailable">
+                        <img src="{{ url_for('static', filename='icons/cast_warning_40dp_666666_FILL0_wght700_GRAD0_opsz40.svg') }}" alt="">
+                    </span>
+                    <button type="button" class="player-option-action" id="download-album-zip" disabled
+                            aria-label="Download album ZIP" data-tooltip="Download album ZIP">
+                        <img src="{{ url_for('static', filename='icons/folder_zip_40dp_007BFF_FILL0_wght700_GRAD0_opsz40.svg') }}" alt="">
+                    </button>
+                    {% if directory_url %}
+                    <a class="player-option-action" href="{{ directory_url }}"
+                       aria-label="Browse directory" data-tooltip="Browse directory">
+                        <img src="{{ url_for('static', filename='icons/folder_open_40dp_007BFF_FILL0_wght700_GRAD0_opsz40.svg') }}" alt="">
+                    </a>
+                    {% endif %}
+                    <button type="button" class="player-option-action" id="player-tooltip-toggle"
+                            aria-label="Tooltips" aria-pressed="false" data-tooltip="Show tooltips">
+                        <img src="{{ url_for('static', filename='icons/help_40dp_007BFF_FILL0_wght700_GRAD0_opsz40.svg') }}" alt="">
+                    </button>
+                </div>
+            </div>
         </div>
 
         <!-- Track Info Display -->
         <div id="track-info" class="now-playing"></div>
 
         <!-- Progress Bar -->
-        <div class="progress" id="progress-container">
-            <div class="progress-bar">
-                <div id="progress"></div>
+        <div class="control-readout" id="seek-readout">
+            <div class="progress" id="progress-container">
+                <div class="progress-bar">
+                    <div id="progress"></div>
+                </div>
             </div>
+            <span id="seek-preview" aria-hidden="true" hidden></span>
         </div>
 
         <!-- Volume Control -->
-        <div class="volume-control">
+        <div class="volume-control control-readout">
             <img src="/static/icons/volume_down_37dp_007BFF_FILL0_wght700_GRAD0_opsz40.svg" alt="Mute" aria-hidden="true">
             <input type="range" id="volume" min="0" max="1" step="0.01" value="1">
             <img src="/static/icons/volume_up_37dp_007BFF_FILL0_wght700_GRAD0_opsz40.svg" alt="Max Volume" aria-hidden="true">
@@ -56,13 +86,10 @@
 
         <!-- Track List -->
         <h3 class="now-playing">Track List</h3>
-        <div style="height: 10px;"></div>
         <ul id="track-list"></ul>
-        {% if directory_url %}
-        <a href="{{ directory_url }}">Browse directory</a>
-        {% endif %}
     </div>
 
+    <p id="album-zip-status" role="status"></p>
     <script src="/static/js/album-player.js"></script>
     <script src="{{ url_for('static', filename='js/custom-navbar.js') }}"></script>
 </body>

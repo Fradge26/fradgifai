@@ -39,7 +39,27 @@ The Ruff commands cover the full checkout. At the issue #1 baseline, `develop` r
 
 ### Isolated sessions
 
-Start `uv run --locked python -m flask_app.dev_session` in each of two terminals. Each process prints its scratch directory and an OS-assigned loopback port. Put synthetic media under the printed directory's `media/`. For example, place synthetic MP3s under `media/music/complete/Example Album/`, visit `/music/album_list` to rebuild, then open `/music/search` on that session's address. The process uses its own catalog and artwork cache, even when path overrides are inherited from the terminal.
+Start `uv run --locked python -m flask_app.dev_session` in each of two terminals. Each process prints its scratch directory and an OS-assigned loopback port. Put synthetic media under the printed directory's `media/`. For example, place synthetic MP3s under `media/music/complete/Example Album/`. In the rebuild command's terminal, set `FRADGIFAI_MEDIA_DIR` to the printed session's `media/` and `FRADGIFAI_SEARCH_INDEX_PATH` to its `catalog/search.json`. Run the command below, then open `/search` on the session's address.
+
+### Global Search rebuild
+
+```sh
+uv run --locked --no-dev python -m flask --app flask_app.main:app rebuild-search
+```
+
+For the hourly schedule, `fradgifai-ops` runs this command under the
+application service identity with a read-only media mount. Give the service
+write access to the directory containing `FRADGIFAI_SEARCH_INDEX_PATH`. Run
+the command once after mounting the libraries and before exposing Search.
+Check the command exit code and group counts each run. A failed rebuild keeps
+the previous snapshot, and a parallel rebuild exits without publishing.
+Search rebuilds skip filenames and directory names that cannot be UTF-8
+encoded. Rebuild once after updating to remove any such paths from an existing
+snapshot.
+Keep the index directory outside the web server's static and media aliases.
+Verify access to `/search`, `/music/search`, and
+`/static/json/albums.json` through the existing gateway before hosted rollout.
+Do not run the inherited cron script.
 
 Stop each process with Ctrl+C or SIGTERM. Normal shutdown removes its scratch directory and releases its port. If abruptly killed, remove the specific printed scratch directory after confirming the process has exited. The worktree's `.venv` and uv's dependency cache can be reused. Remove the worktree's `.venv` to reset the environment.
 
@@ -61,10 +81,11 @@ Paths are read when the app imports. Use absolute overrides for direct Flask or 
 | Variable | Default | Browser contract |
 | --- | --- | --- |
 | `FRADGIFAI_MEDIA_DIR` | `media/` | Homepage links retain the `media/` prefix. Music stays under `music/complete/` within the root. Configure the HTTP media server for the same media root. |
-| `FRADGIFAI_CATALOG_PATH` | `static/json/albums.json` | Flask serves the configured file at `/static/json/albums.json`. |
+| `FRADGIFAI_SEARCH_INDEX_PATH` | `.fradgifai-state/search.json` | Private snapshot used by `/search` and the Music Search JSON endpoint. |
+| `FRADGIFAI_CATALOG_PATH` | `static/json/albums.json` | Read-only fallback for `/static/json/albums.json` until the first successful Global Search rebuild. |
 | `FRADGIFAI_ART_DIR` | `static/album-art/` | Flask serves generated JPEGs at `/static/album-art/<name>.jpg`. The bundled default artwork keeps its existing URL. |
 
-Set paths before startup and use a fresh process for each configuration. The default catalog supports operator-managed file and directory symlinks. Reads and rebuilds use the same resolved target, and an existing target must be a regular file. An explicit catalog override must have a symlink-free path. Flask returns 404 when reading an invalid catalog path and 500 when asked to rebuild it.
+Set paths before startup and use a fresh process for each configuration. The legacy catalog fallback supports operator-managed file and directory symlinks at its default path. An explicit legacy catalog override must have a symlink-free path. The new index requires a private, symlink-free path. The inherited `GET /music/album_list` returns 410. Use the rebuild command above.
 
 Flask applies the configured catalog and artwork paths across equivalent static URLs, including when the session file is missing. With a catalog or artwork override active, other static URLs through symlinks return 404 so they cannot alias checkout-generated files. The bundled default artwork remains available at its existing URL. To roll back overrides, stop the process, unset the variables and restart. A deployment that maps `/static/` directly in Apache needs an explicit routing decision before enabling catalog or artwork overrides.
 

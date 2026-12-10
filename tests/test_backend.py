@@ -1,6 +1,8 @@
 import io
 import os
 import shutil
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
 from unittest.mock import Mock
 from urllib.parse import quote
 
@@ -24,6 +26,11 @@ def album_response(client, path):
     return client.get("/music/album/", query_string={"path": path})
 
 
+def rebuild_catalog(backend):
+    result = backend.application.test_cli_runner().invoke(args=["rebuild-search"])
+    assert result.exit_code == 0, result.output
+
+
 def test_clean_bootstrap(backend, tmp_path):
     assert backend.get("/").status_code == 200
     search = backend.get("/music/search")
@@ -33,8 +40,168 @@ def test_clean_bootstrap(backend, tmp_path):
     assert backend.get(DEFAULT_ART).status_code == 200
     assert not (tmp_path / "generated").exists()
 
-    assert backend.get("/music/album_list").status_code == 200
+    assert backend.get("/music/album_list").status_code == 410
+    (tmp_path / "media").mkdir()
+    rebuild_catalog(backend)
     assert backend.get(CATALOG_URL).json == {"albums": []}
+
+
+def test_homepage_latest_media_starts_collapsed_and_keeps_links(backend, tmp_path):
+    folders = (
+        ("movies/Older", "film.mp4", 1700000000),
+        ("movies/New & recent", "film.mp4", 1700000001),
+        ("music/complete/Café #1", "track.mp3", 1700000000),
+    )
+    for folder, filename, timestamp in folders:
+        directory = tmp_path / "media" / folder
+        directory.mkdir(parents=True)
+        (directory / filename).touch()
+        os.utime(directory, (timestamp, timestamp))
+
+    response = backend.get("/")
+    assert response.status_code == 200
+    page = response.get_data(as_text=True)
+    assert page.count("<details open>") == 1
+    assert page.count("<details data-latest-url=") == 4
+    assert page.index("<summary>Media Libraries</summary>") < page.index(
+        "<summary>Latest Movies</summary>"
+    )
+    libraries = page.split("<details open>", 1)[1].split("</details>", 1)[0]
+    for link in (
+        "/media/movies/",
+        "/media/tv/",
+        "/search",
+        "/search?type=albums",
+        "/media/music/complete/",
+        "/media/sheets/",
+    ):
+        assert f'href="{link}"' in libraries
+    assert "<summary>Latest Movies</summary>" in page
+    assert "<summary>Latest Music</summary>" in page
+    assert "<summary>Latest TV</summary>" in page
+    assert "<summary>Latest Sheets</summary>" in page
+    assert "New &amp; recent" not in page
+    assert backend.get("/latest-media/movies").json == [
+        {"text": "New & recent", "href": "/media/movies/New%20%26%20recent/"},
+        {"text": "Older", "href": "/media/movies/Older/"},
+    ]
+    assert backend.get("/latest-media/music").json == [
+        {"text": "Café #1", "href": "/music/play/?path=Caf%C3%A9%20%231"}
+    ]
+    assert backend.get("/latest-media/tv").json == []
+    assert '/static/css/latest-media.css' in page
+    assert backend.get("/static/css/latest-media.css").mimetype == "text/css"
+
+
+def test_latest_music_ranks_nested_folders_by_directory_time(backend, tmp_path):
+    music = tmp_path / "media" / "music" / "complete"
+    folders = [music / f"Album {index:02d}" for index in range(12)]
+    folders.append(folders[0] / "Nested album")
+    for index, folder in enumerate(folders):
+        folder.mkdir(parents=True)
+        for filename in ("01 Track.mp3", "02 Track.MP3"):
+            track = folder / filename
+            track.touch()
+            newer_track_time = 1700001000 - index
+            os.utime(track, (newer_track_time, newer_track_time))
+    for index, folder in enumerate(folders):
+        folder_time = 1700000000 + index
+        os.utime(folder, (folder_time, folder_time))
+
+    response = backend.get("/latest-media/music")
+    assert response.status_code == 200
+    assert [entry["text"] for entry in response.json] == [
+        folder.name for folder in reversed(folders[-10:])
+    ]
+
+
+def test_latest_media_scans_on_demand_and_expires_after_completion(backend, monkeypatch):
+    from flask_app.home import home_route
+
+    now = 0
+
+    def scan(library, extensions):
+        nonlocal now
+        now += 10
+        return []
+
+    scanner = Mock(side_effect=scan)
+    monkeypatch.setattr(home_route, "get_latest", scanner)
+    monkeypatch.setattr(home_route, "monotonic", lambda: now)
+    assert backend.get("/").status_code == 200
+    assert backend.get("/latest-media/unknown").status_code == 404
+    scanner.assert_not_called()
+
+    response = backend.get("/latest-media/movies")
+    assert response.json == []
+    assert response.cache_control.private
+    assert response.cache_control.no_store
+    scanner.assert_called_once_with("movies", home_route.VIDEO_EXTENSIONS)
+    now = 69
+    assert backend.get("/latest-media/movies").json == []
+    assert scanner.call_count == 1
+    now = 70
+    assert backend.get("/latest-media/movies").json == []
+    assert scanner.call_count == 2
+
+
+def test_latest_media_retries_failed_scan(backend, monkeypatch):
+    from flask_app.home import home_route
+
+    scanner = Mock(side_effect=[PermissionError("internal path"), []])
+    monkeypatch.setattr(home_route, "get_latest", scanner)
+    failure = backend.get("/latest-media/sheets")
+    assert failure.status_code == 503
+    assert failure.json == {"error": "Could not load latest media"}
+    assert backend.get("/latest-media/sheets").json == []
+    assert scanner.call_count == 2
+
+
+def test_latest_media_cache_respects_media_root(backend, tmp_path, monkeypatch):
+    from flask_app.home import home_route
+
+    folder = tmp_path / "media" / "movies" / "First session"
+    folder.mkdir(parents=True)
+    (folder / "film.mp4").touch()
+    assert backend.get("/latest-media/movies").json == [
+        {"text": "First session", "href": "/media/movies/First%20session/"}
+    ]
+    monkeypatch.setattr(home_route, "MEDIA_DIR", tmp_path / "isolated")
+    assert backend.get("/latest-media/movies").json == []
+
+
+def test_latest_media_coalesces_concurrent_requests(backend, monkeypatch):
+    from flask_app.home import home_route
+
+    scanning = Event()
+    second_request = Event()
+    release = Event()
+    def scan(library, extensions):
+        scanning.set()
+        assert release.wait(5)
+        return []
+
+    def request_latest(started=None):
+        with backend.application.test_client() as client:
+            if started:
+                started.set()
+            return client.get("/latest-media/movies")
+
+    scanner = Mock(side_effect=scan)
+    monkeypatch.setattr(home_route, "get_latest", scanner)
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        first = executor.submit(request_latest)
+        try:
+            assert scanning.wait(5)
+            second = executor.submit(request_latest, second_request)
+            assert second_request.wait(5)
+            with pytest.raises(TimeoutError):
+                second.result(timeout=0.1)
+            assert scanner.call_count == 1
+        finally:
+            release.set()
+        assert first.result().json == second.result().json == []
+    assert scanner.call_count == 1
 
 
 @pytest.mark.parametrize(
@@ -68,11 +235,14 @@ def test_shared_navigation_omits_retired_features(backend):
     navbar_url = "/static/js/add-navbar.js"
     navbar = backend.get(navbar_url)
     assert navbar.status_code == 200
+    assert b"/static/css/navbar.css" in navbar.data
+    assert backend.get("/static/css/navbar.css").mimetype == "text/css"
     for url in (
         "/",
         "/media/movies/",
         "/media/tv/",
-        "/music/search",
+        "/search",
+        "/search?type=albums",
         "/media/music/complete/",
         "/media/sheets/",
     ):
@@ -91,8 +261,84 @@ def test_shared_navigation_omits_retired_features(backend):
             assert retired not in page.data
 
 
+def test_music_player_places_cast_inside_more_options(backend):
+    player = backend.get("/music/play/")
+    assert player.status_code == 200
+    page = player.get_data(as_text=True)
+    icon = "/static/icons/more_vert_40dp_007BFF_FILL0_wght700_GRAD0_opsz40.svg"
+    assert icon in page
+    assert backend.get(icon).mimetype == "image/svg+xml"
+    assert page.count("<google-cast-launcher>") == 1
+    assert page.index('aria-label="Previous Track"') < page.index('aria-label="Play / Pause"')
+    assert page.index('aria-label="Play / Pause"') < page.index('aria-label="Next Track"')
+    assert page.index('aria-label="Next Track"') < page.index('aria-label="More options"')
+    assert 'aria-expanded="false" aria-controls="player-options-panel"' in page
+    panel = page.split('<div id="player-options-panel" hidden>', 1)[1]
+    assert '<google-cast-launcher></google-cast-launcher>' in panel.split("</div>", 1)[0]
+    assert 'class="player-option-action" id="cast-button"' in panel
+    warning_icon = "/static/icons/cast_warning_40dp_666666_FILL0_wght700_GRAD0_opsz40.svg"
+    assert warning_icon in panel
+    assert backend.get(warning_icon).mimetype == "image/svg+xml"
+    assert 'role="img" aria-label="Cast unavailable"' in panel
+    assert 'class="player-option-action cast-unavailable"' in panel
+    for label in (
+        "Previous track", "Play", "Next track", "More options", "Cast to device",
+        "Cast unavailable",
+    ):
+        assert f'data-tooltip="{label}"' in page
+
+
+def test_tooltip_toggle_defaults_off_inside_player_options(backend):
+    page = backend.get("/music/play/").get_data(as_text=True)
+    assert 'class="player-container" data-tooltips="off"' in page
+    panel = page.split('<div id="player-options-panel" hidden>', 1)[1].split(
+        'id="track-info"', 1
+    )[0]
+    assert 'id="player-tooltip-toggle"' in panel
+    assert 'aria-label="Tooltips" aria-pressed="false"' in panel
+    assert 'data-tooltip="Show tooltips"' in panel
+    icon = "/static/icons/help_40dp_007BFF_FILL0_wght700_GRAD0_opsz40.svg"
+    toggle = panel.split('id="player-tooltip-toggle"', 1)[1].split("</button>", 1)[0]
+    assert f'src="{icon}" alt=""' in toggle
+    assert backend.get(icon).mimetype == "image/svg+xml"
+
+
+def test_album_zip_action_starts_disabled(backend):
+    page = backend.get("/music/play/").get_data(as_text=True)
+    panel = page.split('<div id="player-options-panel" hidden>', 1)[1]
+    assert 'id="download-album-zip" disabled' in panel
+    assert 'aria-label="Download album ZIP" data-tooltip="Download album ZIP"' in panel
+    action = panel.split('data-tooltip="Download album ZIP"', 1)[1].split("</button>", 1)[0]
+    assert "Download album ZIP" not in action
+    assert '</div>\n\n    <p id="album-zip-status" role="status"></p>' in page
+    icon = "/static/icons/folder_zip_40dp_007BFF_FILL0_wght700_GRAD0_opsz40.svg"
+    assert icon in panel
+    assert backend.get(icon).mimetype == "image/svg+xml"
+    for module in ("/static/js/album-zip.mjs", "/static/vendor/fflate/0.8.2/browser.mjs"):
+        assert backend.get(module).mimetype in {"text/javascript", "application/javascript"}
+
+
+def test_browse_directory_link_is_in_player_options(backend):
+    path = "Collection/Café & friends #+%"
+    response = backend.get("/music/play/", query_string={"path": path})
+    assert response.status_code == 200
+    page = response.get_data(as_text=True)
+    panel = page.split('<div id="player-options-panel" hidden>', 1)[1].split(
+        'id="track-info"', 1
+    )[0]
+    directory_url = f"/media/music/complete/{quote(path)}/"
+    assert f'href="{directory_url}"' in panel
+    assert page.count(f'href="{directory_url}"') == 1
+    assert 'aria-label="Browse directory" data-tooltip="Browse directory"' in panel
+    icon = "/static/icons/folder_open_40dp_007BFF_FILL0_wght700_GRAD0_opsz40.svg"
+    assert icon in panel
+    assert backend.get(icon).mimetype == "image/svg+xml"
+    empty_player = backend.get("/music/play/")
+    assert b'aria-label="Browse directory"' not in empty_player.data
+
+
 def test_catalog_rebuild_replaces_stale_entries(backend, library):
-    assert backend.get("/music/album_list").status_code == 200
+    rebuild_catalog(backend)
     response = backend.get(CATALOG_URL)
     assert response.status_code == 200
     entries = response.json["albums"]
@@ -114,7 +360,7 @@ def test_catalog_rebuild_replaces_stale_entries(backend, library):
     assert "Pending" not in by_path
 
     shutil.rmtree(library / "media/music/complete" / FOLDER_ALBUM)
-    assert backend.get("/music/album_list").status_code == 200
+    rebuild_catalog(backend)
     assert {entry["path"]: entry for entry in backend.get(CATALOG_URL).json["albums"]} == {
         path: entry for path, entry in by_path.items() if path != FOLDER_ALBUM
     }
@@ -125,7 +371,7 @@ def test_catalog_path_round_trips_to_player(backend, library):
     path = """Collection/Écho "live" <mix> 'take' + & # %2F"""
     shutil.copytree(music_dir / FALLBACK_ALBUM, music_dir / path)
 
-    assert backend.get("/music/album_list").status_code == 200
+    rebuild_catalog(backend)
     entries = backend.get(CATALOG_URL).json["albums"]
     catalog_path = next(entry["path"] for entry in entries if entry["path"] == path)
     query_path = quote(catalog_path, safe="")
@@ -133,7 +379,8 @@ def test_catalog_path_round_trips_to_player(backend, library):
     player = backend.get(f"/music/play/?path={query_path}")
     assert player.status_code == 200
     directory_url = f"/media/music/complete/{quote(path)}/"
-    assert f'href="{directory_url}">Browse directory</a>'.encode() in player.data
+    assert f'href="{directory_url}"'.encode() in player.data
+    assert b'aria-label="Browse directory"' in player.data
     assert backend.get(f"/music/album/?path={query_path}").json["musicFiles"] == [
         "01 Tone.mp3"
     ]
@@ -149,14 +396,12 @@ def test_homepage_media_directory_links(backend, page):
 
 
 def test_homepage_orders_recent_complete_albums(backend, library):
-    response = backend.get("/")
+    response = backend.get("/latest-media/music")
     assert response.status_code == 200
-    links = [
-        f"/music/play/?path={quote(name)}".encode()
+    assert [entry["href"] for entry in response.json] == [
+        f"/music/play/?path={quote(name)}"
         for name in (UPPERCASE_ALBUM, FALLBACK_ALBUM, EMBEDDED_ALBUM, FOLDER_ALBUM)
     ]
-    positions = [response.data.index(link + b'"') for link in links]
-    assert positions == sorted(positions)
     assert b"Pending" not in response.data
 
 
@@ -314,23 +559,12 @@ def test_catalog_selects_mp3_regardless_of_extension_case(backend, library, exte
     if track.suffix != extension:
         track.rename(track.with_suffix(extension))
 
-    assert backend.get("/music/album_list").status_code == 200
+    rebuild_catalog(backend)
     response = backend.get(CATALOG_URL)
     assert response.status_code == 200
     assert {entry["path"] for entry in response.json["albums"]} == {
         FOLDER_ALBUM, EMBEDDED_ALBUM, FALLBACK_ALBUM, UPPERCASE_ALBUM
     }
-
-
-def test_catalog_preserves_lowercase_metadata_source(tmp_path, monkeypatch):
-    from flask_app.api import music
-
-    names = ["01 Upper.MP3", "02 Lower.mp3", "03 Lower.mp3"]
-    for name in names:
-        (tmp_path / name).touch()
-    monkeypatch.setattr(os, "listdir", lambda directory: names)
-
-    assert music.get_first_audio_file(tmp_path) == str(tmp_path / "02 Lower.mp3")
 
 
 @pytest.mark.parametrize("path", [FOLDER_ALBUM, EMBEDDED_ALBUM, UPPERCASE_ALBUM])
@@ -343,7 +577,8 @@ def test_open_music_directory_uses_existing_player(backend, library, path):
     player = backend.get(response.location)
     assert player.status_code == 200
     directory_url = f"/media/music/complete/{quote(path)}/"
-    assert f'href="{directory_url}">Browse directory</a>'.encode() in player.data
+    assert f'href="{directory_url}"'.encode() in player.data
+    assert b'aria-label="Browse directory"' in player.data
     assert album_response(backend, path).json["musicFiles"]
 
 

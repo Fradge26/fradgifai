@@ -9,6 +9,14 @@ The human product owner defines requirements, authorises tickets, prioritises wo
 - Use short imperative commit subjects, include the issue reference in the PR and retain unrelated working-tree changes. Avoid force pushes and history rewrites. Push, merge, or publish only within the authority granted by the workflow or assignment.
 - Agents implement approved tickets, add regression coverage, review changes, maintain documentation and investigate regressions. Report blockers and residual risks. Ask the product owner to resolve release or product decisions.
 
+## Incremental development and review
+
+- Use `develop` to deliver small improvements quickly and test them in real use. Prefer a simple, scoped implementation and regression tests for the changed behaviour. Defer speculative hardening and unrelated legacy fixes.
+- Review the exact candidate against the existing application at its pinned base and the admitted ticket. Accept a clear improvement when the remaining concerns are minor. Assess how many users and workflows are affected and what changed from the base.
+- Block on evidenced significant regressions, security vulnerabilities, data loss, widespread functional failures, materially unmet acceptance criteria or governance violations. State the impact and why it warrants fixing before merge.
+- Record lesser issues as non-blocking observations. Isolated problems with malformed media, incomplete metadata or unusual filenames belong here unless the impact is widespread or another blocking criterion applies. Existing defects outside the ticket can be tracked separately.
+- Let the verified candidate reach `develop` when independent review finds no blockers. Carry appropriate browser and other real-world checks into development testing. Required automated verification applies to every candidate. Stable releases from `master` require owner approval.
+
 ## Repository map
 
 | Path | Responsibility |

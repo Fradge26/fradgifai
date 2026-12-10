@@ -17,6 +17,10 @@ VIDEO_DIRECTORIES = {"movies", "tv"}
 VIDEO_EXTENSIONS = {
     ".mp4", ".avi", ".mov", ".mkv", ".wmv", ".flv", ".webm", ".mpeg", ".mpg",
 }
+VIDEO_PLAYER_EXTENSIONS = VIDEO_EXTENSIONS | {".m4v"}
+SEARCH_INDEX_PATH = Path(
+    os.environ.get("FRADGIFAI_SEARCH_INDEX_PATH") or APP_ROOT / ".fradgifai-state/search.json"
+).expanduser().absolute()
 DEFAULT_ALBUMS_JSON_PATH = STATIC_DIR / "json" / "albums.json"
 catalog_override = os.environ.get("FRADGIFAI_CATALOG_PATH")
 ALBUMS_JSON_PATH = (

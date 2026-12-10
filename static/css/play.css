@@ -1,6 +1,7 @@
 /* CSS for tighter spacing */
 #artist-album-info {
     text-align: center;
+    overflow-wrap: anywhere;
 }
 
 #artist-name, #album-name {
@@ -12,16 +13,24 @@ h2, h3 {
     line-height: 1.2;
 }
 
+html {
+    --music-page-gradient: linear-gradient(135deg, #1e1e1e, #2a2a2a);
+    background: var(--music-page-gradient) fixed;
+}
+
 body {
     font-family: 'Arial', sans-serif;
-    background-color: #f4f4f9;
+    background: transparent;
     color: #333;
 }
 
 .player-container {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
     background-color: #f9f9f9;
     box-sizing: border-box;
-    padding: var(--page-gutter);
+    padding: calc((6px + var(--page-gutter)) / 2);
     border-radius: 10px;
     box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
     text-align: center;
@@ -36,8 +45,186 @@ body {
 }
 
 .controls {
-    justify-content: space-around;
-    margin-bottom: 15px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.controls > button,
+#player-options-button {
+    display: flex;
+    justify-content: center;
+    padding: 4px 6px;
+}
+
+.player-options {
+    position: relative;
+}
+
+#player-options-button {
+    width: 100%;
+}
+
+#player-options-panel {
+    position: absolute;
+    z-index: 1;
+    inset-inline-end: 0;
+    bottom: calc(100% + 0.25rem);
+    padding: 0.5rem;
+    border: 1px solid #ddd;
+    border-radius: 5px;
+    background-color: #f9f9f9;
+    color: #333;
+    white-space: nowrap;
+}
+
+/* Keep the pointer inside the panel as it crosses the gap above the trigger. */
+#player-options-panel::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: calc(-0.25rem - 1px);
+    height: calc(0.25rem + 1px);
+}
+
+#cast-button:not(:has(google-cast-launcher:defined)),
+#player-options-panel:has(google-cast-launcher:defined) .cast-unavailable {
+    display: none;
+}
+
+.player-option-action {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2rem;
+    margin-top: 0.25rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: 5px;
+    background-color: #dceeff;
+}
+
+.player-option-action:not(:disabled):hover {
+    background-color: #c2e1ff;
+}
+
+.player-option-action:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.player-option-action img,
+.player-option-action google-cast-launcher {
+    width: 1.5rem;
+    height: 1.5rem;
+}
+
+#player-tooltip-toggle {
+    position: relative;
+}
+
+#player-tooltip-toggle[aria-pressed="false"]::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 1.5rem;
+    height: 2px;
+    border-radius: 1px;
+    background: #007bff;
+    box-shadow: 0 1px 0 #dceeff, 0 -1px 0 #dceeff;
+    transform: translate(-50%, -50%) rotate(-45deg);
+    pointer-events: none;
+}
+
+#album-zip-status {
+    position: fixed;
+    inset-inline: 0;
+    inset-block-end: 0;
+    z-index: 1000;
+    pointer-events: none;
+}
+
+#album-zip-status:not(:empty) {
+    padding: 0.375rem var(--page-gutter);
+    padding-block-end: calc(0.375rem + env(safe-area-inset-bottom));
+    background: var(--music-page-gradient) fixed;
+    color: #fff;
+    font-size: 0.875rem;
+}
+
+body:has(> #album-zip-status:not(:empty)) {
+    padding-block-end: calc(3.5rem + env(safe-area-inset-bottom));
+}
+
+.player-container [data-tooltip] {
+    position: relative;
+}
+
+.player-container [data-tooltip]::after,
+#seek-preview {
+    position: absolute;
+    z-index: 2;
+    transform: translateX(-50%);
+    pointer-events: none;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: #333;
+    color: #fff;
+    font-size: 0.75rem;
+    white-space: nowrap;
+}
+
+.player-container [data-tooltip]::after {
+    content: attr(data-tooltip);
+    content: attr(data-tooltip) / "";
+    top: calc(100% + 0.25rem);
+    left: 50%;
+    visibility: hidden;
+}
+
+#seek-readout {
+    position: relative;
+}
+
+#seek-preview {
+    top: calc(100% + 0.25rem);
+}
+
+#player-options-button::after {
+    left: auto;
+    inset-inline-end: 0;
+    transform: none;
+}
+
+#player-options-panel [data-tooltip]::after {
+    top: 50%;
+    left: auto;
+    inset-inline-end: calc(100% + 0.25rem);
+    transform: translateY(-50%);
+}
+
+.track-actions [data-tooltip]::after {
+    top: auto;
+    bottom: calc(100% + 0.25rem);
+    left: auto;
+    inset-inline-end: 0;
+    transform: none;
+}
+
+:is(.controls, .track-actions) [data-tooltip]:is(:hover, :focus-visible)::after {
+    visibility: visible;
+}
+
+.control-readout[data-tooltip]::after {
+    top: auto;
+    bottom: calc(100% + 0.25rem);
+    visibility: visible;
+}
+
+.player-container[data-tooltips="off"] [data-tooltip]:not(#player-tooltip-toggle)::after {
+    display: none;
 }
 
 button {
@@ -57,11 +244,12 @@ button:hover {
 
 #track-info {
     font-size: 1.05em;
-    margin-top: 10px;
+    overflow-wrap: anywhere;
 }
 
-.progress {
-    margin: 10px 0;
+#progress-container {
+    margin: 0;
+    cursor: pointer;
 }
 
 .progress-bar {
@@ -81,7 +269,7 @@ button:hover {
 .volume-control {
     display: flex;
     align-items: center;
-    justify-content: center;
+    gap: 4px;
 }
 
 .volume-control label {
@@ -91,8 +279,10 @@ button:hover {
 .volume-control input[type="range"] {
     -webkit-appearance: none;
     appearance: none;
-    width: 90%;
-    margin: 0 10px;
+    flex: 1 1 0;
+    min-width: 0;
+    margin: 0;
+    cursor: pointer;
     background: #007bff;
     height: 5px;
     border-radius: 5px;
@@ -119,27 +309,51 @@ button:hover {
 }
 
 .volume-control img {
+    flex: none;
     width: 30px;
     height: 30px;
 }
 
-ul {
+#track-list {
+    display: grid;
+    gap: 4px;
+    margin: 0;
     padding: 0;
     list-style: none;
 }
 
-ul li {
-    cursor: pointer;
-    padding: 5px;
+#track-list li {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    padding: 3px 4px;
     background-color: #f4f4f9;
-    margin-bottom: 2px;
     border: 1px solid #ddd;
     border-radius: 5px;
     color: black;
 }
 
-ul li:hover {
+#track-list li:hover {
     background-color: #e0e0e0;
+}
+
+.track-name {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.track-actions {
+    display: flex;
+    flex: none;
+    gap: 4px;
+}
+
+.track-actions button {
+    width: 30px;
+    height: 30px;
+    padding: 2px;
 }
 
 @keyframes spin {
@@ -156,14 +370,13 @@ ul li:hover {
 }
 
 .album-art {
-    max-width: 90%;
+    display: block;
+    width: 100%;
+    height: auto;
     border-radius: 10px;
-    margin-top: 10px;
-    margin-bottom: 10px;
 }
 
 .now-playing {
-    margin-top: 5px;
     font-weight: bold;
     font-size: 1.05em;
 }
@@ -172,16 +385,3 @@ ul li:hover {
 .navbar {
     z-index: 1000;
 }
-
-/* Adjust the size of the Cast button */
-google-cast-launcher {
-    width: 40px;
-    height: 40px;
-    background-size: contain;
-    display: inline-block;
-    cursor: pointer; /* Add a pointer cursor on hover */
-}
-
-
-
-

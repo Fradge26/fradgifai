@@ -20,6 +20,7 @@ def main():
             paths = {
                 "FRADGIFAI_MEDIA_DIR": root / "media",
                 "FRADGIFAI_CATALOG_PATH": root / "catalog" / "albums.json",
+                "FRADGIFAI_SEARCH_INDEX_PATH": root / "catalog" / "search.json",
                 "FRADGIFAI_ART_DIR": root / "art",
             }
             for path in (root / "media", root / "catalog", root / "art"):
