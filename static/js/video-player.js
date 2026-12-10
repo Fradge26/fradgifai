@@ -104,4 +104,18 @@ select.addEventListener("change", () => {
 });
 
 choice.hidden = false;
+const header = choice.parentElement;
+const filename = header.querySelector("h1");
+const headerObserver = new ResizeObserver(() => {
+    const titleBounds = filename.getBoundingClientRect();
+    const choiceBounds = choice.getBoundingClientRect();
+    choice.classList.toggle(
+        "beside-filename",
+        titleBounds.top < choiceBounds.bottom && choiceBounds.top < titleBounds.bottom,
+    );
+});
+headerObserver.observe(header);
+headerObserver.observe(filename);
+headerObserver.observe(choice);
+
 showSelectedPlayer();

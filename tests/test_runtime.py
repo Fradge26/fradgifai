@@ -19,6 +19,7 @@ from generate_fixtures import FOLDER_ALBUM
 PATH_OVERRIDES = (
     "FRADGIFAI_MEDIA_DIR",
     "FRADGIFAI_CATALOG_PATH",
+    "FRADGIFAI_SEARCH_INDEX_PATH",
     "FRADGIFAI_ART_DIR",
 )
 
@@ -30,6 +31,7 @@ from flask_app import paths
 
 assert paths.MEDIA_DIR == paths.APP_ROOT / "media"
 assert paths.ALBUMS_JSON_PATH == paths.APP_ROOT / "static/json/albums.json"
+assert paths.SEARCH_INDEX_PATH == paths.APP_ROOT / ".fradgifai-state/search.json"
 assert paths.ALBUM_ART_DIR == paths.APP_ROOT / "static/album-art"
 """,
     )
@@ -68,8 +70,7 @@ with app.test_client() as client:
     assert client.get("/static/json/albums.json").status_code == 404
     assert client.get("/static/json//albums.json").status_code == 404
     response = client.get("/music/album_list")
-    assert response.status_code == 500
-    assert response.json == {"error": "Catalog path cannot contain symlinks"}
+    assert response.status_code == 410
 """,
         FRADGIFAI_CATALOG_PATH=catalog,
         FRADGIFAI_MEDIA_DIR=tmp_path / "media",
@@ -90,7 +91,7 @@ def scratch_checkout(tmp_path):
 
 
 @pytest.mark.parametrize("linked_component", ["file", "directory"])
-def test_default_catalog_reads_and_rebuilds_through_symlinks(
+def test_default_catalog_is_read_only_fallback_through_symlinks(
     tmp_path, scratch_checkout, linked_component
 ):
     storage = tmp_path / "storage"
@@ -109,19 +110,23 @@ def test_default_catalog_reads_and_rebuilds_through_symlinks(
     run_app_script(
         """
 from flask_app.main import app
+from flask_app.paths import MEDIA_DIR
 
 with app.test_client() as client:
     catalog_urls = ("/static/json/albums.json", "/static/json/%2e/albums.json")
     for url in catalog_urls:
         assert client.get(url).json == {"albums": ["inherited"]}
-    assert client.get("/music/album_list").status_code == 200
+    assert client.get("/music/album_list").status_code == 410
+    MEDIA_DIR.mkdir()
+    result = app.test_cli_runner().invoke(args=["rebuild-search"])
+    assert result.exit_code == 0, result.output
     for url in catalog_urls:
         assert client.get(url).json == {"albums": []}
 """,
         checkout=scratch_checkout,
     )
     assert link.is_symlink()
-    assert json.loads(target.read_bytes()) == {"albums": []}
+    assert json.loads(target.read_bytes()) == {"albums": ["inherited"]}
 
 
 def test_default_catalog_rejects_non_file_symlink_target(tmp_path, scratch_checkout):
@@ -138,8 +143,7 @@ from flask_app.main import app
 with app.test_client() as client:
     assert client.get("/static/json/albums.json").status_code == 404
     response = client.get("/music/album_list")
-    assert response.status_code == 500
-    assert response.json == {"error": "Catalog path must refer to a regular file"}
+    assert response.status_code == 410
 """,
         checkout=scratch_checkout,
     )
@@ -312,11 +316,11 @@ def test_homepage_excludes_downloading_tree_under_custom_media_root(tmp_path):
 from flask_app.main import app
 
 with app.test_client() as client:
-    response = client.get("/")
+    response = client.get("/latest-media/music")
     assert response.status_code == 200
-    assert b"/music/play/?path=Ready%20album" in response.data
-    assert b"Pending" not in response.data
-    assert b"nested" not in response.data
+    assert response.json == [
+        {"text": "Ready album", "href": "/music/play/?path=Ready%20album"}
+    ]
 """,
         FRADGIFAI_MEDIA_DIR=media,
     )
@@ -378,16 +382,29 @@ def test_two_sessions_keep_state_and_public_urls_separate(tmp_path, generated_li
             movie = first_root / "media/movies/Test movie"
             movie.mkdir(parents=True)
             (movie / "fixture.mp4").touch()
-            homepage = fetch(first_url, "/")
-            assert b"/music/play/?path=Test%20album%20%26%20caf%C3%A9" in homepage
-            assert b'href="media/movies/Test%20movie/"' in homepage
-            assert b"Test album" not in fetch(second_url, "/")
+            assert album_name.encode() not in fetch(first_url, "/")
+            assert json.loads(fetch(first_url, "/latest-media/music")) == [
+                {"text": album_name, "href": "/music/play/?path=Test%20album%20%26%20caf%C3%A9"}
+            ]
+            assert json.loads(fetch(first_url, "/latest-media/movies")) == [
+                {"text": "Test movie", "href": "/media/movies/Test%20movie/"}
+            ]
+            assert json.loads(fetch(second_url, "/latest-media/music")) == []
+            assert json.loads(fetch(second_url, "/latest-media/movies")) == []
             catalog_url = "/static/json/albums.json"
-            fetch(first_url, "/music/album_list")
             with pytest.raises(HTTPError) as missing:
                 fetch(second_url, catalog_url)
             assert missing.value.code == 404
-            fetch(second_url, "/music/album_list")
+            for root in (first_root, second_root):
+                run_app_script(
+                    """
+from flask_app.main import app
+result = app.test_cli_runner().invoke(args=["rebuild-search"])
+assert result.exit_code == 0, result.output
+""",
+                    FRADGIFAI_MEDIA_DIR=root / "media",
+                    FRADGIFAI_SEARCH_INDEX_PATH=root / "catalog/search.json",
+                )
             assert (
                 json.loads(fetch(first_url, catalog_url))["albums"][0]["path"]
                 == album_name

@@ -63,8 +63,21 @@ async function openPdf() {
     document.querySelector("#pdf-fit-width").addEventListener("click", () => {
         viewer.currentScaleValue = "page-width";
     });
+
+    function fitCurrentPage() {
+        const currentPage = viewer.currentPageNumber;
+        viewer.currentScaleValue = "page-fit";
+        viewer.currentPageNumber = currentPage;
+    }
+
+    document.querySelector("#pdf-fit-page").addEventListener("click", fitCurrentPage);
     new ResizeObserver(() => {
-        if (viewer.currentScaleValue === "page-width" && container.clientWidth > 0) {
+        if (container.clientWidth <= 0 || container.clientHeight <= 0) {
+            return;
+        }
+        if (viewer.currentScaleValue === "page-fit") {
+            fitCurrentPage();
+        } else if (viewer.currentScaleValue === "page-width") {
             viewer.currentScaleValue = "page-width";
         }
     }).observe(container);

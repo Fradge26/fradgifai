@@ -7,35 +7,77 @@ There is no database, ORM, SQL, migration system, account store or persistent pl
 | Data | Shape and lifecycle |
 | --- | --- |
 | Source media | Files grouped into folders below `media/`. Music indexing and playback use `media/music/complete/`. Music tracks are selected by case-insensitive `.mp3` suffix. |
-| Search catalog | `static/json/albums.json` holds `{"albums":[{"artist": "...", "album": "...", "year": 2024, "path": "..."}]}`. Year can also be a tag string or an empty string. Path is relative to the music root, currently written with native OS separators. Search downloads all rows and filters and sorts client-side. |
+| Search snapshot | A private JSON file holds separate album, movie, TV, and PDF lists. Paths use forward slashes. Global Search reads this snapshot and filters results on the server. |
+| Music Search compatibility | `/static/json/albums.json` serves `{"albums":[{"artist": "...", "album": "...", "year": 2024, "path": "..."}]}` using the snapshot's album list. Year can also be a tag string or an empty string. Before the first rebuild, the endpoint can still serve the previous catalog file. |
 | Album details | `musicFiles` is a lexically sorted array of filenames, `trackDurations` maps filenames to seconds to three decimal places, `albumArt` is a URL, and `albumInfo` carries `artist` and `album`. Details are computed on every request. |
 | Artwork | Generated filename is the first 12 hex characters of SHA-256 of the absolute album directory with a JPEG suffix. A pre-existing cached file wins. The first folder JPEG is resized to 400×400. An embedded ID3 APIC image is converted to JPEG at source dimensions. If no image is detected, use the tracked fallback where tag parsing permits it. |
 
 ## Index and metadata flow
 
-1. `GET /music/album_list` walks the complete music tree. It examines child directories for a first regular lowercase MP3 and generally emits one row per directory containing a matching file. The music root itself is skipped as an album. Track selection depends on directory enumeration order. The scanner prefers album artist ID3 `TPE2` then track artist `TPE1`, reads `TALB` and `TDRC`, and has generic tag fallbacks and placeholders.
-2. The route builds the full payload in memory and rewrites the public catalog directly. The response reports the count and time, and currently serialises a two-element array because `200` is passed to `jsonify`. There is no automatic initial catalog, incremental update, locking or atomic replacement.
-3. `/music/search` loads the static JSON and DataTables builds the table. Selecting a row opens `/music/play/?path=…`. The homepage builds a separate list from folder modification times and links music entries to the same player. Homepage music scanning starts at `media/music/`, skips directories matched by a downloading-path substring and uses a broader suffix check. Those rules can produce entries the complete-music player cannot resolve.
+1. `rebuild-search` walks the complete music tree and indexes one album per qualifying folder. It prefers a valid lowercase `.mp3` for representative tags, reads album artist ID3 `TPE2` or track artist `TPE1`, and reads `TALB` and `TDRC`.
+2. The same command indexes filenames and parent paths for Movies, TV, and PDFs in Sheet Music. It publishes these groups and Albums together so readers always see a complete snapshot.
+3. `/search` links to the existing album player, video player, or PDF viewer. `/music/search` still loads the album JSON and uses DataTables. Latest Media is built separately from folder modification times when its sections are opened.
 4. `/music/album/` resolves the requested directory with `realpath` and `commonpath`, lists tracks and parses each duration with Mutagen. It parses the first enumerated MP3 again for album metadata and artwork. The containment check applies to the requested directory. Individual tracks and artwork have no equivalent containment check. Broad exceptions return raw exception strings and HTTP 500.
 
 ## Playback flow
+
+The homepage loads each Latest Media category when it opens. The scan stops
+checking filenames after the first match in each folder and keeps the ten
+most recently modified qualifying folders. Each Flask worker
+reuses successful results for 60 seconds after the scan completes and combines
+concurrent requests for the same category into one scan. Responses use
+`Cache-Control: private, no-store` so browsers and shared caches do not
+store them separately from the app's cache.
 
 The Music Directory autoindex sends child-directory links through
 `/music/open/?path=…`, with `path` relative to `media/music/complete/`.
 The route checks direct tracks with the same discovery logic as album details.
 It redirects to the existing player when tracks are available and to the
-original Apache listing otherwise. Use **Browse directory** in the player to
-reach the listing and its individual files. Parent and file links in the
+original Apache listing otherwise. Use **Browse directory** in the player's
+**More options** menu to reach the listing and its individual files. The link
+uses Google's locally served Material Symbols Outlined
+[`folder_open` SVG](https://fonts.gstatic.com/s/i/short-term/release/materialsymbolsoutlined/folder_open/wght700/40px.svg).
+Parent and file links in the
 autoindex still navigate directly, with PDF files opening in the PDF viewer.
 
 The homepage, directory listings and both players insert the shared navbar as
 the first element in the body. The body uses normal document flow, and
 `play.css` centers the player panel horizontally with auto margins. The
-navbar scrolls with the page.
+navbar scrolls with the page. Devices that support hover show the links in one
+row from 640 px wide. Touch-only layouts keep the burger below 1024 px.
 
 The player constructs same-origin URLs below `/media/music/complete/` using the path query parameter and encoded filenames from the album-details response. Howler uses HTML5 audio. The browser holds the current track, play/pause, progress and volume state in memory. Local next/previous wrap around the track list and local completion advances it. Downloads use the same direct media URL. Apache historically supplied the bytes and listings, so media MIME types, HTTP Range responses and URL encoding are deployment contracts to test.
 
+In the music player, open **More options** to find **Cast to device**. The
+three-dot icon is Google's Material Symbols Outlined
+[`more_vert` SVG](https://fonts.gstatic.com/s/i/short-term/release/materialsymbolsoutlined/more_vert/wght700/40px.svg),
+served locally in the same blue as the playback controls. If the Cast launcher
+is unavailable, the menu shows a grey Google Material Symbols Outlined
+[`cast_warning` SVG](https://fonts.gstatic.com/s/i/short-term/release/materialsymbolsoutlined/cast_warning/wght700/40px.svg).
+
 The Cast sender builds a queue of the same track URLs, with the chosen start index and the default receiver. Cast has its own media/session state, listener and polling paths. The sender supports pause/resume, queue navigation and seek, while the slider controls local Howler volume. End-of-track behavior, handoff on load failure and session disconnect require browser verification. A sender API stub can exercise control logic. Receiver codec support, secure context, receiver reachability and real-device behavior require separate validation.
+
+The **Tooltips** toggle in **More options** uses Google's circled question
+mark, crossed out when tooltips are off. Tooltips start off, and the setting
+stays in the browser.
+Track time, volume, and ZIP messages remain available in the page status bar.
+[Google Material Symbols Help SVG](https://fonts.gstatic.com/s/i/short-term/release/materialsymbolsoutlined/help/wght700/40px.svg)
+
+**Download album ZIP** in **More options** packages the tracks loaded in the
+player. The browser fetches each track sequentially from its same-origin media
+URL, so the listening session needs access to every track for the whole download.
+Where supported, the browser opens Save As before fetching tracks. Other
+browsers use their standard download behavior. The suggested filename is
+`Artist - Album.zip` using the displayed metadata, with the album folder
+name as the fallback. The browser holds the archive in memory and saves it
+once all tracks succeed.
+
+The action uses Google's Material Symbols Outlined
+[`folder_zip` SVG](https://fonts.gstatic.com/s/i/short-term/release/materialsymbolsoutlined/folder_zip/wght700/40px.svg)
+and the MIT-licensed [fflate 0.8.2 browser module](https://registry.npmjs.org/fflate/-/fflate-0.8.2.tgz).
+The vendored module is the package's `esm/browser.js` served as `browser.mjs`.
+The source archive has integrity
+`sha512-cPJU47OaAoCbg0pBvzsgpTPhmhqI5eJjh/JIu8tPj5q+T7iLvW/JAYUqmE7KOB4R1ZyEhzBaIQpQpardBF5z8A==`.
 
 ## Video player
 
@@ -47,7 +89,7 @@ root. Invalid paths return HTTP 400. Missing or inaccessible files return HTTP
 `/media/` URL and must support byte ranges for seeking.
 
 The player menu defaults to [Movi Player](https://moviplayer.com/docs/guide/custom-element)
-version 0.4.1, loaded from jsDelivr. Choose **Native browser player** to use
+version 0.4.1, loaded from jsDelivr. Choose **Browser player** to use
 the browser's supported codecs and containers. Switching stops the previous
 player, and the browser saves the selection locally when storage is available.
 The page uses native playback if JavaScript is disabled, the Movi module fails
@@ -96,7 +138,10 @@ HTTP 404.
 The viewer uses PDF.js in the browser. It fetches the original same-origin
 `/media/` URL under the existing media access policy. The document starts at
 page width, with scrolling, page navigation and zoom controls below the shared
-navbar. Flask renders the viewer page and the media server serves the PDF bytes.
+navbar. **Fit page** brings the whole current page into view and adjusts the
+zoom when the viewer resizes. **Download PDF** saves the original file from
+the same media URL. Flask renders the viewer page and the media server serves
+the PDF bytes.
 
 The application ships the PDF.js runtime and its supporting assets under
 `static/vendor/pdfjs/5.4.624/`. A clean checkout serves those files directly,

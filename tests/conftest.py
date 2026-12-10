@@ -21,6 +21,8 @@ def backend(tmp_path, monkeypatch):
     media = tmp_path / "media"
     catalog = tmp_path / "generated/catalog/albums.json"
     art = tmp_path / "generated/art"
+    monkeypatch.setattr(paths, "MEDIA_DIR", media)
+    monkeypatch.setattr(paths, "SEARCH_INDEX_PATH", tmp_path / "generated/search.json")
     monkeypatch.setattr(home_route, "MEDIA_DIR", media)
     monkeypatch.setattr(video, "MEDIA_DIR", media)
     monkeypatch.setattr(pdf, "MEDIA_DIR", media)

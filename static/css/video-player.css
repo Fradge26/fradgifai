@@ -26,7 +26,7 @@
     flex-wrap: wrap;
     flex: none;
     align-items: center;
-    gap: 0.25rem 0.5rem;
+    gap: 0.25rem 1rem;
     padding-block: 0.25rem;
     text-align: left;
 }
@@ -39,9 +39,20 @@
 
 #video-player-choice:not([hidden]) {
     display: flex;
+    position: relative;
     align-items: center;
     gap: 0.25rem;
     max-width: 100%;
+}
+
+#video-player-choice.beside-filename::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: calc(-0.5rem - 1px);
+    top: 50%;
+    height: 1em;
+    border-inline-start: 2px solid currentColor;
+    transform: translateY(-50%);
 }
 
 #video-player-choice select {

@@ -6,44 +6,46 @@
     <title>Fradgify: Streaming you can trust!</title>
     {% include "favicon.html" %}
     <link rel="stylesheet" href="/static/css/homepage.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/latest-media.css') }}">
     <script src="{{ url_for('static', filename='js/add-navbar.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/latest-media.js') }}" defer></script>
 </head>
 <body>
     <!-- Navbar added by js -->
 
     <main class="content home-content">
-        <h2 class="title">Media Libraries</h2>
+        <div class="latest-media">
+            <details open>
+                <summary>Media Libraries</summary>
+                <div class="buttons">
+                    <a class="button is-link" href="/media/movies/">Movies</a>
+                    <a class="button is-link" href="/media/tv/">TV</a>
 
-        <div class="buttons">
-            <a class="button is-link" href="/media/movies/">Movies</a>
-            <a class="button is-link" href="/media/tv/">TV</a>
-
-            <!-- Music Dropdown -->
-            <div class="dropdown is-hoverable">
-                <div class="dropdown-trigger">
-                    <a class="button is-link" aria-haspopup="true" aria-controls="dropdown-menu">Music</a>
-                </div>
-                <div class="dropdown-menu" id="dropdown-menu" role="menu">
-                    <div class="dropdown-content">
-                        <a href="/music/search" class="dropdown-item">Search</a>
-                        <a href="/media/music/complete/" class="dropdown-item">Directory</a>
+                    <div class="dropdown is-hoverable">
+                        <div class="dropdown-trigger">
+                            <a class="button is-link" aria-haspopup="true" aria-controls="dropdown-menu">Music</a>
+                        </div>
+                        <div class="dropdown-menu" id="dropdown-menu" role="menu">
+                            <div class="dropdown-content">
+                                <a href="{{ url_for('search.search', type='albums') }}" class="dropdown-item">Search</a>
+                                <a href="/media/music/complete/" class="dropdown-item">Directory</a>
+                            </div>
+                        </div>
                     </div>
+
+                    <a class="button is-link" href="/media/sheets/">Sheet Music</a>
+                    <a class="button is-link" href="{{ url_for('search.search') }}">Search</a>
                 </div>
-            </div>
+            </details>
 
-            <a class="button is-link" href="/media/sheets/">Sheet Music</a>
+            {% for library, (label, extensions) in libraries.items() %}
+                <details data-latest-url="{{ url_for('home.latest_media', library=library) }}">
+                    <summary>Latest {{ label }}</summary>
+                    <p class="latest-media-status" role="status"></p>
+                    <ul hidden></ul>
+                </details>
+            {% endfor %}
         </div>
-
-        {% for library, files in latest_files.items() %}
-            <h2 class="title">Latest {{ library }}</h2>
-            <ul>
-                {% for file in files %}
-                    <li>
-                        <a href="{{ file['href'] }}">{{ file['text'] }}</a>
-                    </li>
-                {% endfor %}
-            </ul>
-        {% endfor %}
     </main>
     <script src="{{ url_for('static', filename='js/custom-navbar.js') }}"></script>
 </body>
