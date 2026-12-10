@@ -37,13 +37,6 @@
     margin: 0 0.375rem 0.1875rem 1.5rem;
 }
 
-@media (max-width: 35rem) {
-    .latest-media .dropdown-menu {
-        inset-inline-start: auto;
-        inset-inline-end: 0;
-    }
-}
-
 .content .latest-media li + li {
     margin-top: 0.125rem;
 }

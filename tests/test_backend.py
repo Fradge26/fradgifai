@@ -70,12 +70,12 @@ def test_homepage_latest_media_starts_collapsed_and_keeps_links(backend, tmp_pat
     for link in (
         "/media/movies/",
         "/media/tv/",
-        "/search?type=albums",
-        "/media/music/complete/",
         "/media/sheets/",
     ):
         assert f'href="{link}"' in libraries
     assert 'href="/search"' not in libraries
+    assert 'href="/media/music/complete/">Music</a>' in libraries
+    assert "/search?type=albums" not in libraries
     assert "<summary>Latest Movies</summary>" in page
     assert "<summary>Latest Music</summary>" in page
     assert "<summary>Latest TV</summary>" in page
@@ -241,16 +241,16 @@ def test_shared_navigation_omits_retired_features(backend):
         "/",
         "/media/movies/",
         "/media/tv/",
-        "/search?type=albums",
-        "/media/music/complete/",
         "/media/sheets/",
     ):
         assert f'href="{url}"'.encode() in navbar.data
     icon = b"/static/icons/search_material_symbols_outlined_24.svg"
-    assert navbar.data.index(b"fradgify_tight.svg") < navbar.data.index(icon)
-    assert navbar.data.index(icon) < navbar.data.index(b'/media/movies/')
+    assert navbar.data.index(b'href="/media/sheets/"') < navbar.data.index(icon)
+    assert navbar.data.count(icon) == 1
     assert b'action="/search" hidden' in navbar.data
     assert b'href="/search"' not in navbar.data
+    assert b'href="/media/music/complete/">Music</a>' in navbar.data
+    assert b"/search?type=albums" not in navbar.data
     assert backend.get(icon.decode()).mimetype == "image/svg+xml"
     assert b"navbar-burger" in navbar.data
     retired_urls = (b"/whereisluke", b"/report")

@@ -12,15 +12,6 @@ document.addEventListener("DOMContentLoaded", () => {
             <a class="navbar-item" href="/">
                 <img src="/static/images/fradgify_tight.svg" alt="Fradgify Logo" class="logo-height">
             </a>
-            <button class="navbar-item navbar-search-toggle" type="button" aria-label="Search"
-                    aria-expanded="false" aria-controls="navbar-search">
-                <img src="/static/icons/search_material_symbols_outlined_24.svg" alt="" width="24" height="24">
-            </button>
-            <form id="navbar-search" class="navbar-search" role="search" aria-label="Site"
-                  method="get" action="/search" hidden>
-                <input class="input" type="search" name="q" aria-label="Search the media libraries" maxlength="200">
-                <button class="button is-link" type="submit">Search</button>
-            </form>
             <a role="button" class="navbar-burger" aria-label="menu" aria-expanded="false">
                 <span aria-hidden="true"></span>
                 <span aria-hidden="true"></span>
@@ -32,17 +23,17 @@ document.addEventListener("DOMContentLoaded", () => {
             <div class="navbar-start">
                 <a class="navbar-item" href="/media/movies/">Movies</a>
                 <a class="navbar-item" href="/media/tv/">TV</a>
-
-                <!-- Music dropdown with sub-options -->
-                <div class="navbar-item has-dropdown is-hoverable">
-                    <a class="navbar-link" href="/media/music/complete/">Music</a>
-                    <div class="navbar-dropdown">
-                        <a class="navbar-item" href="/search?type=albums">Search</a>
-                        <a class="navbar-item" href="/media/music/complete/">Directory</a>
-                    </div>
-                </div>
-
+                <a class="navbar-item" href="/media/music/complete/">Music</a>
                 <a class="navbar-item" href="/media/sheets/">Sheet Music</a>
+                <button class="navbar-item navbar-search-toggle" type="button" aria-label="Search"
+                        aria-expanded="false" aria-controls="navbar-search">
+                    <img src="/static/icons/search_material_symbols_outlined_24.svg" alt="" width="24" height="24">
+                </button>
+                <form id="navbar-search" class="navbar-search" role="search" aria-label="Site"
+                      method="get" action="/search" hidden>
+                    <input class="input" type="search" name="q" aria-label="Search the media libraries" maxlength="200">
+                    <button class="button is-link" type="submit">Search</button>
+                </form>
             </div>
         </div>
     `;
@@ -50,6 +41,22 @@ document.addEventListener("DOMContentLoaded", () => {
     const searchToggle = navbar.querySelector('.navbar-search-toggle');
     const searchForm = navbar.querySelector('#navbar-search');
     const searchInput = searchForm.querySelector('input');
+    const libraryLinks = navbar.querySelector('.navbar-start');
+    const burger = navbar.querySelector('.navbar-burger');
+    const desktop = window.matchMedia('(min-width: 1024px)');
+
+    function placeSearch() {
+        const focused = document.activeElement;
+        const restoreFocus = focused === searchToggle || searchForm.contains(focused);
+        if (desktop.matches) {
+            libraryLinks.append(searchToggle, searchForm);
+        } else {
+            burger.before(searchToggle, searchForm);
+        }
+        if (restoreFocus) {
+            focused.focus({ preventScroll: true });
+        }
+    }
 
     function setSearchOpen(open) {
         searchForm.hidden = !open;
@@ -65,6 +72,9 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
 
-    // Insert the navbar at the top of the body
+    if (!desktop.matches) {
+        placeSearch();
+    }
+    desktop.addEventListener('change', placeSearch);
     document.body.insertBefore(navbar, document.body.firstChild);
 });

@@ -24,6 +24,11 @@ pagination on the homepage. The navbar magnifying glass submits to
 `/search?q=…` from any page. Both use the same snapshot and accept `q`, `type`,
 and `page`. The navbar uses the locally served, Apache-licensed
 [Google Material Symbols Outlined Search icon](https://fonts.gstatic.com/s/i/short-term/release/materialsymbolsoutlined/search/default/24px.svg).
+The icon follows **Sheet Music** on desktop and sits beside the logo on
+narrower screens.
+The **Music** link opens the directory at `/media/music/complete/` from
+both the navbar and Media Libraries. Use Global Search's **Albums** filter
+to search music.
 
 ## Playback flow
 
