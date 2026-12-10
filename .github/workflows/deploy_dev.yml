@@ -1,0 +1,20 @@
+name: Deploy to Fradgify Dev Server
+
+on:
+  push:
+    branches:
+      - develop
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  request:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Request deployment of the develop commit
+        shell: bash
+        run: |
+          test "$GITHUB_REF" = refs/heads/develop
+          printf 'Requested development deployment for `%s`. CT 219 verifies Runtime checks before activation.\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
