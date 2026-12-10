@@ -1,19 +1,96 @@
-import os
-from flask import Flask, send_from_directory
+import re
+from pathlib import Path
+
+from flask import Flask, abort, jsonify, send_from_directory
+from werkzeug.security import safe_join
 
 from .api import music_bp
 from .home import home_bp
+from .paths import (
+    ALBUM_ART_DIR,
+    DEFAULT_ALBUM_ART_DIR,
+    DEFAULT_ALBUMS_JSON_PATH,
+    STATIC_DIR,
+    catalog_file,
+    catalog_override,
+)
+from .pdf import pdf_bp
+from .search import search_bp
+from .search_index import read_index, rebuild_search
+from .video import video_bp
 
-app = Flask(
+CATALOG_STATIC_PATH = DEFAULT_ALBUMS_JSON_PATH.relative_to(STATIC_DIR)
+ART_STATIC_DIR = DEFAULT_ALBUM_ART_DIR.relative_to(STATIC_DIR)
+
+
+class FradgifApp(Flask):
+    def send_static_file(self, filename):
+        # Classify the same normalized path that Werkzeug would serve.
+        normalized = safe_join("", filename)
+        if normalized is None:
+            abort(404)
+        relative = Path(normalized)
+        if relative == CATALOG_STATIC_PATH:
+            try:
+                snapshot = read_index()
+            except FileNotFoundError:
+                pass
+            except (OSError, ValueError, RuntimeError):
+                abort(503)
+            else:
+                response = jsonify(albums=snapshot["albums"])
+                response.cache_control.private = True
+                response.cache_control.no_store = True
+                return response
+            try:
+                catalog = catalog_file()
+            except OSError, ValueError:
+                abort(404)
+            return send_from_directory(
+                catalog.parent,
+                catalog.name,
+                mimetype="application/json",
+                max_age=self.get_send_file_max_age(normalized),
+            )
+
+        if relative.is_relative_to(ART_STATIC_DIR):
+            artwork = relative.relative_to(ART_STATIC_DIR).as_posix()
+            if ALBUM_ART_DIR == DEFAULT_ALBUM_ART_DIR:
+                return super().send_static_file(normalized)
+            if artwork == "default_album_art.jpg":
+                if (DEFAULT_ALBUM_ART_DIR / artwork).is_symlink():
+                    abort(404)
+                return super().send_static_file(normalized)
+            if not re.fullmatch(r"[0-9a-f]{12}\.jpg", artwork):
+                abort(404)
+            if (ALBUM_ART_DIR / artwork).resolve() != ALBUM_ART_DIR / artwork:
+                abort(404)
+            return send_from_directory(
+                ALBUM_ART_DIR, artwork, max_age=self.get_send_file_max_age(normalized)
+            )
+
+        # Static symlinks can alias the inherited generated state under other URLs.
+        if (catalog_override or ALBUM_ART_DIR != DEFAULT_ALBUM_ART_DIR) and any(
+            (STATIC_DIR / component).is_symlink()
+            for component in (relative, *relative.parents)
+        ):
+            abort(404)
+        return super().send_static_file(normalized)
+
+
+app = FradgifApp(
     __name__,
-    static_folder='../static',
-    template_folder='templates'
+    static_folder=STATIC_DIR,
+    template_folder="templates",
 )
 
-# Register the Blueprints
-app.register_blueprint(home_bp, url_prefix='/')  # This will handle the homepage route
-app.register_blueprint(music_bp, url_prefix='/music')   # This will handle the API routes
+app.register_blueprint(home_bp, url_prefix="/")
+app.register_blueprint(music_bp, url_prefix="/music")
+app.register_blueprint(video_bp, url_prefix="/video")
+app.register_blueprint(pdf_bp, url_prefix="/pdf")
+app.register_blueprint(search_bp)
+app.cli.add_command(rebuild_search)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     app.run(debug=True)

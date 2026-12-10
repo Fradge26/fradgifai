@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Album Browser</title>
+    {% include "favicon.html" %}
     <!-- Include jQuery, DataTables CSS, and JS -->
     <link rel="stylesheet" href="/static/css/dataTables.dataTables.min.css">
     <link rel="stylesheet" href="/static/css/homepage.min.css">
@@ -13,20 +14,23 @@
     <script src="{{ url_for('static', filename='js/add-navbar.js') }}"></script>
 </head>
 <body>
-    <h1>Music Search</h1>
-    <table id="albums" class="display">
-        <thead>
-            <tr>
-                <th>Artist</th>
-                <th>Album</th>
-                <th>Year</th>
-                <th></th>
-            </tr>
-        </thead>
-        <tbody>
-            <!-- Data will be populated here -->
-        </tbody>
-    </table>
+    <main class="music-search">
+        <h1>Music Search</h1>
+        <table id="albums" class="display">
+            <thead>
+                <tr>
+                    <th>Artist</th>
+                    <th>Album</th>
+                    <th>Year</th>
+                    <th>Path</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                <!-- Data will be populated here -->
+            </tbody>
+        </table>
+    </main>
 
     <script src="{{ url_for('static', filename='js/album-browser.js') }}"></script>
     <script src="{{ url_for('static', filename='js/custom-navbar.js') }}"></script>

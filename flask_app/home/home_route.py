@@ -1,58 +1,77 @@
 import os
-from collections import defaultdict
-from flask import Response, render_template
+from heapq import nlargest
 from pathlib import Path
+from threading import Lock
+from time import monotonic
 from urllib.parse import quote_from_bytes
 
+from flask import after_this_request, jsonify, render_template, request
+
+from ..paths import APP_ROOT, MEDIA_DIR, MUSIC_DIR_REL, VIDEO_EXTENSIONS
+from ..search import private_search_response, search_context
 from . import home_bp
-from ..paths import MEDIA_DIR, APP_ROOT, MUSIC_DIR_REL
 
-
-VIDEO_EXT = {'.mp4', '.avi', '.mov', '.mkv', '.wmv', '.flv', '.webm', '.mpeg', '.mpg'}
 AUDIO_EXT = {".mp3"}
 SHEET_EXT = {".pdf"}
 
 
-@home_bp.route('/')
+LIBRARIES = {
+    "movies": ("Movies", VIDEO_EXTENSIONS),
+    "tv": ("TV", VIDEO_EXTENSIONS),
+    "music": ("Music", AUDIO_EXT),
+    "sheets": ("Sheets", SHEET_EXT),
+}
+LATEST_TTL = 60
+latest_cache = {}
+latest_locks = {library: Lock() for library in LIBRARIES}
+
+
+@home_bp.route("/")
 def homepage():
-    # Generate the latest files for Movies, TV, Music, Sheets
-    libraries = {
-        "Movies": VIDEO_EXT,
-        "TV": VIDEO_EXT,
-        "Music": AUDIO_EXT,
-        "Sheets": SHEET_EXT
-    }
-    latest_files = {}
-    for library, exts in libraries.items():
-        latest_files[library] = get_latest(library, exts)
+    if {"q", "type", "page"} & request.args.keys():
+        after_this_request(private_search_response)
+    return render_template(
+        "homepage.html",
+        libraries=LIBRARIES,
+        search_endpoint="home.homepage",
+        homepage_search=True,
+        **search_context(),
+    )
 
-    normalized_latest_files = defaultdict(list)
-    for library, files in latest_files.items():
-        for file in files:
-            filename = file.replace(os.sep, '/').split('/')[-1]
-            if library == "Music":
-                href_path = quote_apache(os.path.relpath(file, MUSIC_DIR_REL))
-                normalized_latest_files[library].append({
-                    "text": filename,
-                    "href": f"/music/play/?path={href_path}"
-                })
+
+@home_bp.get("/latest-media/<library>")
+def latest_media(library):
+    if library not in LIBRARIES:
+        response = jsonify(error="Unknown media library")
+        response.status_code = 404
+    else:
+        try:
+            response = jsonify(cached_latest_media(library))
+        except OSError:
+            response = jsonify(error="Could not load latest media")
+            response.status_code = 503
+    response.cache_control.private = True
+    response.cache_control.no_store = True
+    return response
+
+
+def cached_latest_media(library):
+    with latest_locks[library]:
+        cached = latest_cache.get(library)
+        if cached is not None:
+            root, expires_at, entries = cached
+            if root == MEDIA_DIR and monotonic() < expires_at:
+                return entries
+
+        entries = []
+        for file in get_latest(library, LIBRARIES[library][1]):
+            if library == "music":
+                href = f"/music/play/?path={quote_apache(os.path.relpath(file, MUSIC_DIR_REL))}"
             else:
-                href_path = quote_apache(file)
-                normalized_latest_files[library].append({
-                    "text": filename,
-                    "href": href_path
-                })
-
-    # Render template to a string
-    html_content = render_template('homepage.html', latest_files=normalized_latest_files)
-
-    # Return a Response safely encoding surrogates
-    return Response(html_content.encode('utf-8', 'surrogateescape'), mimetype='text/html')
-
-
-@home_bp.route('/report')
-def report():
-    return render_template('report.html')
+                href = f"/{quote_apache(file)}/"
+            entries.append({"text": Path(file).name, "href": href})
+        latest_cache[library] = (MEDIA_DIR, monotonic() + LATEST_TTL, entries)
+        return entries
 
 
 def quote_apache(path: str) -> str:
@@ -72,29 +91,32 @@ def quote_apache(path: str) -> str:
 def get_latest(library, exts, num_files=10):
     directory_url = os.path.join(MEDIA_DIR, library.lower())
     folders = get_recent_folders(directory_url, exts, num_files)
-    relative_paths = [os.path.relpath(folder, APP_ROOT) for folder in folders]
+    relative_paths = [
+        str(Path("media") / Path(folder).relative_to(MEDIA_DIR)) for folder in folders
+    ]
     return relative_paths
 
 
-def list_video_folders(directory, exts):
-    video_files = []
+def matching_media_folders(directory, exts):
     top_level_dir = os.path.basename(os.path.normpath(directory))
-    for dirpath, dirnames, filenames in os.walk(os.path.join(APP_ROOT, directory)):
+    root = os.path.join(APP_ROOT, directory)
+    downloading = os.path.join(MEDIA_DIR, "music", "downloading")
+    extensions = tuple(exts)
+
+    def handle_walk_error(error):
+        # A library need not exist in an otherwise valid media root.
+        if not isinstance(error, FileNotFoundError) or error.filename != root:
+            raise error
+
+    for dirpath, dirnames, filenames in os.walk(root, onerror=handle_walk_error):
+        if dirpath == downloading:
+            dirnames.clear()
+            continue
         if os.path.basename(dirpath) == top_level_dir:
             continue
-        for entry in filenames:
-            if entry.lower().endswith(tuple(exts)):
-                full_path = os.path.join(dirpath, entry)
-                folder = str(Path(full_path).parent.as_posix())
-                if folder not in video_files and "media/music/downloading" not in folder:
-                    video_files.append(folder)
-    return video_files
+        if any(filename.lower().endswith(extensions) for filename in filenames):
+            yield dirpath
 
 
 def get_recent_folders(directory, exts, num_files=10):
-    out_files = []
-    video_folder = list_video_folders(directory, exts)
-    sorted_folders = sorted(video_folder, key=lambda x: os.path.getmtime(os.path.join(directory, x)), reverse=True)
-    for file in sorted_folders[:num_files]:
-        out_files.append(file)
-    return out_files
+    return nlargest(num_files, matching_media_folders(directory, exts), key=os.path.getmtime)

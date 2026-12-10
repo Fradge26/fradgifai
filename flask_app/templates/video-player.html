@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en" class="theme-dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://cdn.jsdelivr.net; media-src 'self' blob:; worker-src 'self' blob:; img-src 'self' data: blob:;">
+    <title>{{ filename }}</title>
+    {% include "favicon.html" %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/homepage.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/video-player.css') }}">
+    <script src="{{ url_for('static', filename='js/add-navbar.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/custom-navbar.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/video-player.js') }}" type="module"></script>
+</head>
+<body class="video-page">
+    <main class="video-player-container">
+        <header>
+            <h1>{{ filename }}</h1>
+            <label id="video-player-choice" hidden>
+                Player
+                <select id="video-player-select">
+                    <option value="movi" selected>Movi Player</option>
+                    <option value="native">Browser player</option>
+                </select>
+            </label>
+        </header>
+        <div id="video-playback">
+            <video id="native-player" src="{{ media_url }}" controls playsinline preload="none"></video>
+        </div>
+    </main>
+</body>
+</html>

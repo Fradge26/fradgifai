@@ -1,0 +1,94 @@
+@media (640px <= width < 1024px) and (any-hover: hover) {
+    .fradgifai-navbar,
+    .fradgifai-navbar .navbar-menu,
+    .fradgifai-navbar .navbar-start {
+        display: flex;
+        align-items: stretch;
+    }
+
+    .fradgifai-navbar .navbar-burger {
+        display: none;
+    }
+
+    .fradgifai-navbar .navbar-menu {
+        flex: 1;
+        padding: 0;
+        background: transparent;
+        box-shadow: none;
+    }
+
+    .fradgifai-navbar :is(.navbar-item, .navbar-link) {
+        display: flex;
+        align-items: center;
+        white-space: nowrap;
+    }
+
+    .fradgifai-navbar .navbar-item.has-dropdown {
+        align-items: stretch;
+    }
+
+    .fradgifai-navbar .navbar-link::after {
+        display: block;
+    }
+
+    .fradgifai-navbar .navbar-dropdown {
+        display: none;
+        position: absolute;
+        top: 100%;
+        inset-inline-start: 0;
+        min-width: 100%;
+        z-index: var(--bulma-navbar-dropdown-z);
+        background-color: var(--bulma-navbar-dropdown-background-color);
+        border-end-start-radius: var(--bulma-navbar-dropdown-radius);
+        border-end-end-radius: var(--bulma-navbar-dropdown-radius);
+        box-shadow: 0 0.5em 0.5em rgb(0 0 0 / 15%);
+    }
+
+    .fradgifai-navbar .has-dropdown:is(:hover, :focus-within) > .navbar-dropdown {
+        display: block;
+    }
+}
+.fradgifai-navbar .navbar-search-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+}
+
+.fradgifai-navbar .navbar-search-toggle img {
+    filter: invert(1);
+}
+
+.fradgifai-navbar :is(.navbar-search-toggle, .navbar-search :is(input, button)):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+}
+
+.fradgifai-navbar .navbar-search:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem;
+}
+
+.fradgifai-navbar .navbar-search .input {
+    min-width: 0;
+}
+
+@media (width < 1024px) {
+    .fradgifai-navbar .navbar-search {
+        position: absolute;
+        inset-block-start: 100%;
+        inset-inline: 0;
+        z-index: calc(var(--bulma-navbar-dropdown-z, 20) + 1);
+        background: var(--bulma-navbar-background-color, #202020);
+    }
+}
+
+@media (width >= 1024px) {
+    .fradgifai-navbar .navbar-search {
+        width: 16rem;
+    }
+}

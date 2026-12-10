@@ -1,0 +1,87 @@
+.video-page {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+}
+
+.video-page > .navbar {
+    flex: none;
+    z-index: 1000;
+}
+
+.video-player-container {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    padding: 0 var(--page-gutter) var(--page-gutter);
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.video-player-container header {
+    display: flex;
+    flex-wrap: wrap;
+    flex: none;
+    align-items: center;
+    gap: 0.25rem 1rem;
+    padding-block: 0.25rem;
+    text-align: left;
+}
+
+.video-player-container h1 {
+    min-width: 0;
+    font-size: 1.125rem;
+    line-height: 1.2;
+}
+
+#video-player-choice:not([hidden]) {
+    display: flex;
+    position: relative;
+    align-items: center;
+    gap: 0.25rem;
+    max-width: 100%;
+}
+
+#video-player-choice.beside-filename::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: calc(-0.5rem - 1px);
+    top: 50%;
+    height: 1em;
+    border-inline-start: 2px solid currentColor;
+    transform: translateY(-50%);
+}
+
+#video-player-choice select {
+    color-scheme: dark;
+    font: inherit;
+    min-width: 0;
+}
+
+#video-playback {
+    display: grid;
+    flex: 1;
+    place-items: center;
+    container-type: size;
+    /* Keep room for playback controls when the page header fills a short viewport. */
+    min-height: 6rem;
+}
+
+#video-playback > :is(video, movi-player) {
+    display: block;
+    background-color: #000;
+    object-fit: contain;
+}
+
+#video-playback > :is(video, movi-player):not(:fullscreen) {
+    width: min(100cqw, calc(100cqh * var(--video-ratio, 1.777778)));
+    height: min(100cqh, calc(100cqw / var(--video-ratio, 1.777778)));
+}
+
+.video-player-container movi-player {
+    --movi-primary-color: #007bff;
+    --movi-progress-color: #007bff;
+}

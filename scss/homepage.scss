@@ -23,6 +23,7 @@ $pre-color: $grey-dark;       // Pre text color
 
 // General body styling
 body {
+    --page-gutter: clamp(0.5rem, 2vw, 1rem);
     margin: 0;
     background: linear-gradient(135deg, #1e1e1e, #2a2a2a); // Darker gradient background
     font-family: 'Arial', sans-serif;
@@ -37,9 +38,10 @@ body {
 }
 
 // Content wrapper spacing and alignment
-.content {
-    margin: 2rem auto;
-    padding: 1rem;
+.content.home-content {
+    width: calc(100% - 2 * var(--page-gutter));
+    margin: var(--page-gutter) auto;
+    padding: var(--page-gutter);
     max-width: 1200px;
     border-radius: 8px;
     box-shadow: 0px 4px 6px rgba(0, 0, 0, 0.2);
@@ -101,9 +103,14 @@ a {
 
 // Navbar specific tweaks
 .navbar {
+    --bulma-navbar-height: 3rem;
     background-color: #1c1c1c; // Dark background for navbar
     border-bottom: 1px solid #3a3a3a; // Darker border at the bottom
     box-shadow: 0px 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.navbar-brand > a.navbar-item {
+    padding: 0;
 }
 
 .navbar-item img {
@@ -131,7 +138,6 @@ ul li:last-child {
 
 .logo-height {
     max-height: 3rem;
-    border-radius: 8px;
 }
 
 /* Ensure dropdown menu has curved corners */

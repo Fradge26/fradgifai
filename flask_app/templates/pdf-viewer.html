@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en" class="theme-dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ filename }}</title>
+    {% include "favicon.html" %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/homepage.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/pdfjs/5.4.624/web/pdf_viewer.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/pdf-viewer.css') }}">
+    <script type="module" src="{{ url_for('static', filename='js/pdf-viewer.mjs') }}"></script>
+    <script src="{{ url_for('static', filename='js/add-navbar.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/custom-navbar.js') }}" defer></script>
+</head>
+<body class="pdf-page">
+    <main class="pdf-viewer" data-pdf-url="{{ media_url }}"
+          data-pdfjs-root="{{ url_for('static', filename='vendor/pdfjs/5.4.624/') }}">
+        <fieldset class="pdf-toolbar" aria-label="PDF controls" disabled>
+            <button type="button" id="pdf-previous" aria-label="Previous page">‹</button>
+            <label for="pdf-page-number">Page</label>
+            <input type="number" id="pdf-page-number" min="1" value="1" inputmode="numeric">
+            <span id="pdf-page-count"></span>
+            <button type="button" id="pdf-next" aria-label="Next page">›</button>
+            <button type="button" id="pdf-zoom-out" aria-label="Zoom out">−</button>
+            <button type="button" id="pdf-zoom-in" aria-label="Zoom in">+</button>
+            <button type="button" id="pdf-fit-width">Fit width</button>
+            <button type="button" id="pdf-fit-page">Fit page</button>
+            <a class="pdf-download" href="{{ media_url }}" download="{{ filename }}">Download PDF</a>
+        </fieldset>
+        <p id="pdf-status" role="status"></p>
+        <noscript>Enable JavaScript to view this PDF.</noscript>
+        <div class="pdf-viewport">
+            <div class="pdf-scroll" tabindex="0" role="region" aria-label="{{ filename }}">
+                <div class="pdfViewer"></div>
+            </div>
+        </div>
+    </main>
+</body>
+</html>
