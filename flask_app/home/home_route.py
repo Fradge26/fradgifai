@@ -5,9 +5,10 @@ from threading import Lock
 from time import monotonic
 from urllib.parse import quote_from_bytes
 
-from flask import jsonify, render_template
+from flask import after_this_request, jsonify, render_template, request
 
 from ..paths import APP_ROOT, MEDIA_DIR, MUSIC_DIR_REL, VIDEO_EXTENSIONS
+from ..search import private_search_response, search_context
 from . import home_bp
 
 AUDIO_EXT = {".mp3"}
@@ -27,7 +28,15 @@ latest_locks = {library: Lock() for library in LIBRARIES}
 
 @home_bp.route("/")
 def homepage():
-    return render_template("homepage.html", libraries=LIBRARIES)
+    if {"q", "type", "page"} & request.args.keys():
+        after_this_request(private_search_response)
+    return render_template(
+        "homepage.html",
+        libraries=LIBRARIES,
+        search_endpoint="home.homepage",
+        homepage_search=True,
+        **search_context(),
+    )
 
 
 @home_bp.get("/latest-media/<library>")

@@ -17,8 +17,7 @@ def viewer_url(group, row):
     return url_for(endpoint, file=f"/media/{row['path']}")
 
 
-@search_bp.get("/search")
-def search():
+def search_context(*, check_empty_index=False):
     query = request.args.get("q", "").strip()
     selected = request.args.get("type", "all")
     if (selected != "all" and selected not in GROUP_LABELS) or len(query) > 200:
@@ -27,10 +26,11 @@ def search():
     words = query.casefold().split()
     sections = []
     available = True
-    try:
-        snapshot = read_index()
-    except OSError, ValueError, RuntimeError:
-        available = False
+    if words or check_empty_index:
+        try:
+            snapshot = read_index()
+        except (OSError, ValueError, RuntimeError):
+            available = False
 
     if words and available:
         group_keys = GROUP_LABELS if selected == "all" else (selected,)
@@ -51,17 +51,31 @@ def search():
                 }
             )
 
-    response = make_response(
-        render_template(
-            "global-search.html",
-            query=query,
-            selected=selected,
-            groups=GROUP_LABELS,
-            sections=sections,
-            available=available,
-        )
-    )
+    return {
+        "query": query,
+        "selected": selected,
+        "groups": GROUP_LABELS,
+        "sections": sections,
+        "available": available,
+    }
+
+
+def private_search_response(response):
     response.cache_control.private = True
     response.cache_control.no_store = True
     response.headers["Referrer-Policy"] = "no-referrer"
     return response
+
+
+@search_bp.get("/search")
+def search():
+    return private_search_response(
+        make_response(
+            render_template(
+                "global-search.html",
+                search_endpoint="search.search",
+                homepage_search=False,
+                **search_context(check_empty_index=True),
+            )
+        )
+    )

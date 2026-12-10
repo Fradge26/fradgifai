@@ -58,7 +58,8 @@ def test_search_rebuild_skips_filename_with_invalid_utf8(backend, tmp_path):
     assert backend.get(unescape(href[1])).status_code == 200
 
 
-def test_global_search_links_use_the_existing_viewers(backend, tmp_path, monkeypatch):
+@pytest.mark.parametrize("url", ["/search", "/"])
+def test_global_search_links_use_the_existing_viewers(backend, tmp_path, monkeypatch, url):
     album_track(
         tmp_path,
         "music/complete/Café & set/02 Lower.mp3",
@@ -94,9 +95,10 @@ def test_global_search_links_use_the_existing_viewers(backend, tmp_path, monkeyp
     }
     scan = Mock(side_effect=AssertionError("Queries must not walk media"))
     monkeypatch.setattr(search_index, "walk_library", scan)
-    response = backend.get("/search", query_string={"q": "CAFÉ"})
+    response = backend.get(url, query_string={"q": "CAFÉ"})
     assert response.status_code == 200
     assert response.cache_control.private and response.cache_control.no_store
+    assert response.headers["Referrer-Policy"] == "no-referrer"
     text = response.get_data(as_text=True)
     assert "Fixture &lt;Artist&gt;" in text
     assert "Notes.txt" not in text and "Outside.pdf" not in text
@@ -120,31 +122,67 @@ def test_global_search_links_use_the_existing_viewers(backend, tmp_path, monkeyp
         "/media/sheets/Café scores/Score & parts #1.PDF",
     ]
     assert all(backend.get(link).status_code == 200 for link in links)
-    assert "Café Album" in backend.get("/search?q=fixture+album").get_data(as_text=True)
-    assert "No matches." in backend.get("/search?q=fixture+unknown").get_data(
+    assert "Café Album" in backend.get(f"{url}?q=fixture+album").get_data(as_text=True)
+    assert "No matches." in backend.get(f"{url}?q=fixture+unknown").get_data(
         as_text=True
     )
     scan.assert_not_called()
 
 
-def test_group_preview_and_filtered_pagination(backend, tmp_path):
+@pytest.mark.parametrize("url", ["/search", "/"])
+def test_group_preview_and_filtered_pagination(backend, tmp_path, url):
     for number in range(26):
         media_file(tmp_path, f"movies/Collection/Film {number:02d}.mp4")
     assert rebuild(backend).exit_code == 0
 
     def page(params):
-        return backend.get(f"/search?q=film{params}").get_data(as_text=True)
+        return backend.get(f"{url}?q=film{params}").get_data(as_text=True)
 
     all_results = page("")
     assert all_results.count("/video/player?") == 10
     assert "View all 26 Movies matches" in all_results
+    assert f'href="{url}?q=film&amp;type=movies"' in all_results
     movies = page("&type=movies")
     assert movies.count("/video/player?") == 25
     assert "Page 1 of 2" in movies and 'id="results-albums"' not in movies
+    assert f'href="{url}?q=film&amp;type=movies&amp;page=2"' in movies
+    assert 'name="type" value="movies"' in movies
     last = page("&type=movies&page=2")
     assert "Film 25.mp4" in last and "Page 2 of 2" in last
     assert last.count("/video/player?") == 1
-    assert backend.get("/search?type=unknown").status_code == 400
+    assert backend.get(f"{url}?type=unknown").status_code == 400
+
+
+def test_homepage_search_starts_above_libraries_without_reading_the_index(
+    backend, monkeypatch
+):
+    read_index = Mock(side_effect=AssertionError("A blank query must not read the index"))
+    monkeypatch.setattr("flask_app.search.read_index", read_index)
+    for url in ("/", "/?q=+++"):
+        response = backend.get(url)
+        assert response.status_code == 200
+        page = response.get_data(as_text=True)
+        assert page.index('id="global-search-heading"') < page.index("<summary>Media Libraries")
+        assert 'method="get" action="/"' in page
+        assert 'aria-label="Media type"' not in page
+        assert "Clear search" not in page
+    read_index.assert_not_called()
+
+
+@pytest.mark.parametrize("query", [{"type": "unknown"}, {"q": "x" * 201}])
+def test_homepage_invalid_search_keeps_privacy_headers(backend, query):
+    response = backend.get("/", query_string=query)
+    assert response.status_code == 400
+    assert response.cache_control.private and response.cache_control.no_store
+    assert response.headers["Referrer-Policy"] == "no-referrer"
+
+
+def test_homepage_search_without_index_can_be_cleared(backend):
+    response = backend.get("/?q=missing")
+    assert response.status_code == 200
+    assert b"The search index is unavailable." in response.data
+    assert b'<a href="/">Clear search</a>' in response.data
+    assert b"Media Libraries" in response.data
 
 
 def test_legacy_catalog_is_used_until_first_successful_rebuild(backend, tmp_path):

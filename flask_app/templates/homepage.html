@@ -7,6 +7,7 @@
     {% include "favicon.html" %}
     <link rel="stylesheet" href="/static/css/homepage.min.css">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/latest-media.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/global-search.css') }}">
     <script src="{{ url_for('static', filename='js/add-navbar.js') }}"></script>
     <script src="{{ url_for('static', filename='js/latest-media.js') }}" defer></script>
 </head>
@@ -14,6 +15,10 @@
     <!-- Navbar added by js -->
 
     <main class="content home-content">
+        <section class="global-search" aria-labelledby="global-search-heading">
+            <h1 id="global-search-heading">Search</h1>
+            {% include "global-search-component.html" %}
+        </section>
         <div class="latest-media">
             <details open>
                 <summary>Media Libraries</summary>
@@ -34,7 +39,6 @@
                     </div>
 
                     <a class="button is-link" href="/media/sheets/">Sheet Music</a>
-                    <a class="button is-link" href="{{ url_for('search.search') }}">Search</a>
                 </div>
             </details>
 
