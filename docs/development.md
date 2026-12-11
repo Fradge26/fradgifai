@@ -87,7 +87,7 @@ Paths are read when the app imports. Use absolute overrides for direct Flask or 
 
 Set paths before startup and use a fresh process for each configuration. The legacy catalog fallback supports operator-managed file and directory symlinks at its default path. An explicit legacy catalog override must have a symlink-free path. The new index requires a private, symlink-free path. The inherited `GET /music/album_list` returns 410. Use the rebuild command above.
 
-Flask applies the configured catalog and artwork paths across equivalent static URLs, including when the session file is missing. With a catalog or artwork override active, other static URLs through symlinks return 404 so they cannot alias checkout-generated files. The bundled default artwork remains available at its existing URL. To roll back overrides, stop the process, unset the variables and restart. A deployment that maps `/static/` directly in Apache needs an explicit routing decision before enabling catalog or artwork overrides.
+Flask applies the configured catalog and artwork paths across equivalent static URLs, including when the session file is missing. Other static URLs through symlinks return 404 in every configuration. Flask sends catalog and artwork responses with private, no-store caching. The bundled default artwork remains available at its existing URL. Use regular artwork files under the configured directory. Generated artwork uses the existing 12-character hash filenames and is replaced atomically. To roll back overrides, stop the process, unset the variables and restart. A deployment that maps `/static/` directly in Apache needs an explicit routing decision before enabling catalog or artwork overrides.
 
 ## Proposed isolated environment
 

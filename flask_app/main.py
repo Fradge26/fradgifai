@@ -12,7 +12,8 @@ from .paths import (
     DEFAULT_ALBUMS_JSON_PATH,
     STATIC_DIR,
     catalog_file,
-    catalog_override,
+    unlinked_regular_file,
+    symlink_free,
 )
 from .pdf import pdf_bp
 from .search import search_bp
@@ -24,6 +25,10 @@ ART_STATIC_DIR = DEFAULT_ALBUM_ART_DIR.relative_to(STATIC_DIR)
 
 
 class FradgifApp(Flask):
+    def log_exception(self, exc_info):
+        # Request paths and exception text may contain private library details.
+        self.logger.error("Unhandled application error")
+
     def send_static_file(self, filename):
         # Classify the same normalized path that Werkzeug would serve.
         normalized = safe_join("", filename)
@@ -46,34 +51,35 @@ class FradgifApp(Flask):
                 catalog = catalog_file()
             except OSError, ValueError:
                 abort(404)
-            return send_from_directory(
+            response = send_from_directory(
                 catalog.parent,
                 catalog.name,
                 mimetype="application/json",
-                max_age=self.get_send_file_max_age(normalized),
+                max_age=0,
             )
+            response.cache_control.private = True
+            response.cache_control.no_store = True
+            return response
 
         if relative.is_relative_to(ART_STATIC_DIR):
             artwork = relative.relative_to(ART_STATIC_DIR).as_posix()
-            if ALBUM_ART_DIR == DEFAULT_ALBUM_ART_DIR:
-                return super().send_static_file(normalized)
             if artwork == "default_album_art.jpg":
-                if (DEFAULT_ALBUM_ART_DIR / artwork).is_symlink():
-                    abort(404)
-                return super().send_static_file(normalized)
-            if not re.fullmatch(r"[0-9a-f]{12}\.jpg", artwork):
+                directory = DEFAULT_ALBUM_ART_DIR
+            elif re.fullmatch(r"[0-9a-f]{12}\.jpg", artwork):
+                directory = ALBUM_ART_DIR
+            else:
                 abort(404)
-            if (ALBUM_ART_DIR / artwork).resolve() != ALBUM_ART_DIR / artwork:
+            if not unlinked_regular_file(directory / artwork):
                 abort(404)
-            return send_from_directory(
-                ALBUM_ART_DIR, artwork, max_age=self.get_send_file_max_age(normalized)
+            response = send_from_directory(
+                directory, artwork, max_age=0
             )
+            response.cache_control.private = True
+            response.cache_control.no_store = True
+            return response
 
-        # Static symlinks can alias the inherited generated state under other URLs.
-        if (catalog_override or ALBUM_ART_DIR != DEFAULT_ALBUM_ART_DIR) and any(
-            (STATIC_DIR / component).is_symlink()
-            for component in (relative, *relative.parents)
-        ):
+        # Static symlinks can alias generated state under other URLs.
+        if not symlink_free(STATIC_DIR / relative):
             abort(404)
         return super().send_static_file(normalized)
 

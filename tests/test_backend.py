@@ -433,6 +433,7 @@ def test_album_details_and_artwork(
     art_url = details["albumArt"]
     artwork = backend.get(art_url)
     assert artwork.status_code == 200
+    assert artwork.cache_control.private and artwork.cache_control.no_store
     assert artwork.mimetype == "image/jpeg"
     if art_size is None:
         assert art_url == DEFAULT_ART
@@ -614,3 +615,132 @@ def test_open_music_directory_ignores_nonplayable_entries(backend, library):
 def test_open_music_directory_rejects_invalid_paths(backend, path):
     response = backend.get("/music/open/", query_string={"path": path})
     assert response.status_code == 400
+
+
+def test_latest_media_skips_linked_libraries_and_nonregular_files(backend, tmp_path):
+    outside = tmp_path / "outside"
+    (outside / "Private").mkdir(parents=True)
+    (outside / "Private/clip.mp4").touch()
+
+    media = tmp_path / "media"
+    media.mkdir()
+    (media / "movies").symlink_to(outside, target_is_directory=True)
+    assert backend.get("/latest-media/movies").json == []
+
+    tv = media / "tv"
+    (tv / "Linked file").mkdir(parents=True)
+    (tv / "Linked file/link.mp4").symlink_to(outside / "Private/clip.mp4")
+    (tv / "Linked folder").symlink_to(outside, target_is_directory=True)
+    (tv / "Regular").mkdir()
+    (tv / "Regular/clip.mp4").touch()
+    assert backend.get("/latest-media/tv").json == [
+        {"text": "Regular", "href": "/media/tv/Regular/"}
+    ]
+
+
+def test_album_metadata_skips_internal_track_links_and_rejects_linked_directories(
+    backend, library, monkeypatch
+):
+    from flask_app.api import music
+
+    root = library / "media/music/complete"
+    album = root / FALLBACK_ALBUM
+    (album / "00 Alias.mp3").symlink_to(album / "01 Tone.mp3")
+    (root / "Alias").symlink_to(album, target_is_directory=True)
+    read_audio = Mock(wraps=music.File)
+    monkeypatch.setattr(music, "File", read_audio)
+
+    assert album_response(backend, "Alias").status_code == 400
+    response = album_response(backend, FALLBACK_ALBUM)
+    assert response.status_code == 200
+    assert response.json["musicFiles"] == ["01 Tone.mp3"]
+    read_audio.assert_called_once_with(str(album / "01 Tone.mp3"))
+
+    # An ancestor of the album must also be checked, including the music root.
+    moved = library / "linked-library"
+    root.rename(moved)
+    root.symlink_to(moved, target_is_directory=True)
+    read_audio.reset_mock()
+    assert album_response(backend, FALLBACK_ALBUM).status_code == 400
+    read_audio.assert_not_called()
+
+
+def test_artwork_skips_linked_source_and_refuses_dangling_cache_link(backend, library):
+    from hashlib import sha256
+
+    album = library / "media/music/complete" / FALLBACK_ALBUM
+    outside = library / "private.jpg"
+    Image.new("RGB", (1, 1)).save(outside)
+    (album / "cover.jpg").symlink_to(outside)
+    assert album_response(backend, FALLBACK_ALBUM).json["albumArt"] == DEFAULT_ART
+
+    cache = library / "generated/art"
+    cache.mkdir(parents=True)
+    name = sha256(str(album).encode("utf-8")).hexdigest()[:12] + ".jpg"
+    missing = library / "missing.jpg"
+    (cache / name).symlink_to(missing)
+    (album / "cover.jpg").unlink()
+    shutil.copyfile(outside, album / "cover.jpg")
+    assert album_response(backend, FALLBACK_ALBUM).json["albumArt"] == DEFAULT_ART
+    assert backend.get(f"/static/album-art/{name}").status_code == 404
+    assert (cache / name).is_symlink()
+    assert not missing.exists()
+
+
+def test_album_diagnostics_omit_request_and_library_details(
+    backend, library, monkeypatch, caplog
+):
+    import logging
+
+    from flask_app.api import music
+
+    caplog.set_level(logging.DEBUG)
+    assert album_response(backend, FALLBACK_ALBUM).status_code == 200
+    monkeypatch.setattr(
+        music, "File", Mock(side_effect=OSError("synthetic-private-storage-path"))
+    )
+    response = backend.get(
+        "/music/album/",
+        query_string={"path": FALLBACK_ALBUM, "q": "synthetic-search"},
+        headers={"Referer": "https://example.test/synthetic-signed-url"},
+        environ_overrides={"REMOTE_ADDR": "192.0.2.86", "HTTP_COOKIE": "synthetic-cookie"},
+    )
+    assert response.status_code == 500
+    assert response.json == {"error": "Could not load album details"}
+    assert "Album details unavailable" in caplog.text
+    for value in (
+        FALLBACK_ALBUM, "01 Tone.mp3", "synthetic-private-storage-path",
+        "synthetic-search", "synthetic-signed-url", "synthetic-cookie", "192.0.2.86",
+    ):
+        assert value not in caplog.text
+
+
+def test_retired_location_ignores_forwarded_address_and_makes_no_lookup(
+    backend, monkeypatch
+):
+    import socket
+
+    lookup = Mock(side_effect=AssertionError("Unexpected outbound lookup"))
+    monkeypatch.setattr(socket, "getaddrinfo", lookup)
+    response = backend.get(
+        "/whereisluke", headers={"X-Forwarded-For": "192.0.2.86"}
+    )
+    assert response.status_code == 404
+    lookup.assert_not_called()
+
+
+def test_failed_artwork_write_leaves_no_partial_cache(backend, library, monkeypatch):
+    def fail_after_write(image, output, *args, **kwargs):
+        output.write(b"partial image")
+        raise OSError("synthetic write failure")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Image.Image, "save", fail_after_write)
+        assert album_response(backend, FOLDER_ALBUM).status_code == 500
+
+    cache = library / "generated/art"
+    assert list(cache.iterdir()) == []
+    response = album_response(backend, FOLDER_ALBUM)
+    assert response.status_code == 200
+    assert backend.get(response.json["albumArt"]).status_code == 200
+    assert len(list(cache.iterdir())) == 1

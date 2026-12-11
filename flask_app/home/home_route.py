@@ -7,7 +7,7 @@ from urllib.parse import quote_from_bytes
 
 from flask import after_this_request, jsonify, render_template, request
 
-from ..paths import APP_ROOT, MEDIA_DIR, MUSIC_DIR_REL, VIDEO_EXTENSIONS
+from ..paths import MEDIA_DIR, MUSIC_DIR_REL, VIDEO_EXTENSIONS, unlinked_regular_file, symlink_free
 from ..search import private_search_response, search_context
 from . import home_bp
 
@@ -99,7 +99,9 @@ def get_latest(library, exts, num_files=10):
 
 def matching_media_folders(directory, exts):
     top_level_dir = os.path.basename(os.path.normpath(directory))
-    root = os.path.join(APP_ROOT, directory)
+    root = directory
+    if not symlink_free(Path(root)):
+        return
     downloading = os.path.join(MEDIA_DIR, "music", "downloading")
     extensions = tuple(exts)
 
@@ -114,7 +116,11 @@ def matching_media_folders(directory, exts):
             continue
         if os.path.basename(dirpath) == top_level_dir:
             continue
-        if any(filename.lower().endswith(extensions) for filename in filenames):
+        if any(
+            filename.lower().endswith(extensions)
+            and unlinked_regular_file(Path(dirpath) / filename)
+            for filename in filenames
+        ):
             yield dirpath
 
 

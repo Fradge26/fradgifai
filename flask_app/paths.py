@@ -10,7 +10,7 @@ def configured_path(variable, default):
 APP_ROOT = Path(__file__).resolve().parent.parent
 FLASK_APP_DIR = APP_ROOT / "flask_app"
 STATIC_DIR = APP_ROOT / "static"
-MEDIA_DIR = configured_path("FRADGIFAI_MEDIA_DIR", APP_ROOT / "media")
+MEDIA_DIR = configured_path("FRADGIFAI_MEDIA_DIR", (APP_ROOT / "media").resolve())
 MUSIC_DIR_REL = Path("media") / "music" / "complete"
 MUSIC_DIR = MEDIA_DIR / "music" / "complete"
 VIDEO_DIRECTORIES = {"movies", "tv"}
@@ -44,3 +44,15 @@ def catalog_file():
     if path.exists() and not path.is_file():
         raise ValueError("Catalog path must refer to a regular file")
     return path
+
+
+def symlink_free(path):
+    """Check a normalized absolute path, including its parent directories."""
+    try:
+        return Path(os.path.realpath(path, strict=os.path.ALLOW_MISSING)) == path
+    except (OSError, RuntimeError, ValueError):
+        return False
+
+
+def unlinked_regular_file(path):
+    return symlink_free(path) and path.is_file()

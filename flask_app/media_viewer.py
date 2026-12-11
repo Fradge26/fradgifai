@@ -3,6 +3,8 @@ from urllib.parse import quote
 
 from flask import abort, request
 
+from .paths import unlinked_regular_file
+
 
 def viewer_file(media_dir, extensions, directories=None):
     files = request.args.getlist("file")
@@ -24,12 +26,8 @@ def viewer_file(media_dir, extensions, directories=None):
     ):
         abort(400)
 
-    try:
-        root = media_dir.resolve(strict=True)
-        target = root.joinpath(*relative)
-        if target.resolve(strict=True) != target or not target.is_file():
-            abort(404)
-    except (OSError, ValueError, RuntimeError):
+    target = media_dir.joinpath(*relative)
+    if not target.is_relative_to(media_dir) or not unlinked_regular_file(target):
         abort(404)
 
     return target.name, quote(media_path)

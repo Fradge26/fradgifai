@@ -59,14 +59,10 @@ def walk_library(root, library):
         directories[:] = [
             name
             for name in directories
-            if safe_name(name) and (folder / name).resolve() == folder / name
+            if safe_name(name) and paths.symlink_free(folder / name)
         ]
         relative = folder.relative_to(root)
         yield folder, relative, filenames
-
-
-def regular_media_file(path):
-    return path.resolve() == path and path.is_file()
 
 
 def scan_albums(root):
@@ -86,7 +82,7 @@ def scan_albums(root):
         )
         for filename in candidates:
             track = folder / filename
-            if not regular_media_file(track):
+            if not paths.unlinked_regular_file(track):
                 continue
             try:
                 audio = File(track)
@@ -116,14 +112,14 @@ def file_rows(root, library, extensions):
             if (
                 safe_name(name)
                 and path.suffix.lower() in extensions
-                and regular_media_file(path)
+                and paths.unlinked_regular_file(path)
             ):
                 yield {"filename": name, "path": (relative / name).as_posix()}
 
 
 def build_index():
-    root = paths.MEDIA_DIR.resolve(strict=True)
-    if not root.is_dir():
+    root = paths.MEDIA_DIR
+    if not paths.symlink_free(root) or not root.is_dir():
         raise ValueError("Media root must be a directory")
     albums, skipped = scan_albums(root)
     snapshot = {
