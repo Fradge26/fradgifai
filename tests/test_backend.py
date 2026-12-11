@@ -675,7 +675,7 @@ def test_artwork_skips_linked_source_and_refuses_dangling_cache_link(backend, li
     assert album_response(backend, FALLBACK_ALBUM).json["albumArt"] == DEFAULT_ART
 
     cache = library / "generated/art"
-    cache.mkdir()
+    cache.mkdir(parents=True)
     name = sha256(str(album).encode("utf-8")).hexdigest()[:12] + ".jpg"
     missing = library / "missing.jpg"
     (cache / name).symlink_to(missing)
