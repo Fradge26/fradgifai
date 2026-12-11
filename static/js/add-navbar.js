@@ -12,14 +12,15 @@ document.addEventListener("DOMContentLoaded", () => {
             <a class="navbar-item" href="/">
                 <img src="/static/images/fradgify_tight.svg" alt="Fradgify Logo" class="logo-height">
             </a>
-            <a role="button" class="navbar-burger" aria-label="menu" aria-expanded="false">
+            <button type="button" class="navbar-burger" aria-label="menu"
+                    aria-expanded="false" aria-controls="navbar-menu">
                 <span aria-hidden="true"></span>
                 <span aria-hidden="true"></span>
                 <span aria-hidden="true"></span>
                 <span aria-hidden="true"></span>
-            </a>
+            </button>
         </div>
-        <div class="navbar-menu">
+        <div id="navbar-menu" class="navbar-menu">
             <div class="navbar-start">
                 <a class="navbar-item" href="/media/movies/">Movies</a>
                 <a class="navbar-item" href="/media/tv/">TV</a>
@@ -58,13 +59,18 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    function setSearchOpen(open) {
+    function setSearchOpen(open, closeFocus = searchToggle) {
         searchForm.hidden = !open;
         searchToggle.setAttribute('aria-expanded', String(open));
-        (open ? searchInput : searchToggle).focus();
+        (open ? searchInput : closeFocus).focus();
     }
 
     searchToggle.addEventListener('click', () => setSearchOpen(searchForm.hidden));
+    burger.addEventListener('click', () => {
+        if (!searchForm.hidden) {
+            setSearchOpen(false, burger);
+        }
+    });
     navbar.addEventListener('keydown', event => {
         if (event.key === 'Escape' && !searchForm.hidden) {
             event.preventDefault();

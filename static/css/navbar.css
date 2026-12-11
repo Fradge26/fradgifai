@@ -1,3 +1,11 @@
+@media (width < 640px) or ((width < 1024px) and (any-hover: none)) {
+    .fradgifai-navbar .navbar-menu {
+        position: absolute;
+        inset-block-start: 100%;
+        inset-inline: 0;
+    }
+}
+
 @media (640px <= width < 1024px) and (any-hover: hover) {
     .fradgifai-navbar,
     .fradgifai-navbar .navbar-menu,

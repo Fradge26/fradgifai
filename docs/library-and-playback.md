@@ -56,6 +56,15 @@ the first element in the body. The body uses normal document flow, and
 `play.css` centers the player panel horizontally with auto margins. The
 navbar scrolls with the page. Devices that support hover show the links in one
 row from 640 px wide. Touch-only layouts keep the burger below 1024 px.
+The expanded burger menu overlays the content beneath the navbar. Opening
+the menu closes navbar search, and opening search closes the menu.
+
+To check the layout in a browser, toggle the burger on the homepage and a
+player below 640 px and at 800 px with touch-only input. The content below
+the navbar should stay in place and the open menu links should be clickable.
+Toggle search and the burger in both orders to check that only the most
+recently opened panel is visible. At 800 px with hover and at 1024 px,
+verify that the links appear in the navbar row.
 
 The player constructs same-origin URLs below `/media/music/complete/` using the path query parameter and encoded filenames from the album-details response. Howler uses HTML5 audio. The browser holds the current track, play/pause, progress and volume state in memory. Local next/previous wrap around the track list and local completion advances it. Downloads use the same direct media URL. Apache historically supplied the bytes and listings, so media MIME types, HTTP Range responses and URL encoding are deployment contracts to test.
 
