@@ -26,7 +26,10 @@ Chromium blocks the Google Cast loader and all other external requests.
 Unexpected external requests fail the acceptance run.
 
 A browser failure records a scrubbed JSON trace in the CI step log with the
-failed phase, failure type and response statuses grouped by route class.
+failed check, failure category and up to 80 recent events. Album details and
+artwork have their own response categories. Browser exceptions are reported
+using a fixed set of categories. Polling for rendered artwork and native
+audio state runs in the harness with the player's content security policy active.
 The trace excludes raw URLs, query strings, console output, raw exceptions,
 request headers and bodies, screenshots and downloads. Per-run state,
 including server diagnostics and browser downloads, is disposable. No

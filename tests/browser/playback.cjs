@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const { readFile } = require('node:fs/promises');
+const { setTimeout: delay } = require('node:timers/promises');
 const { chromium } = require('playwright-core');
 
 const origin = 'http://127.0.0.1:8080';
@@ -9,19 +10,59 @@ const finale = '02 Finale';
 const media = '/media/music/complete/';
 const trackPath = (name) => media + [album, name + '.mp3'].map(encodeURIComponent).join('/');
 const trace = [];
+const traceLimit = 80;
+const checkTimeout = 8_000;
 let phase = 'launch';
 let context;
 let browser;
 
+function record(entry) {
+    if (trace.length === traceLimit) {
+        trace.shift();
+    }
+    trace.push(entry);
+}
+
 function step(name) {
     phase = name;
-    trace.push({ step: name });
+    record({ step: name });
+}
+
+function errorKind(error) {
+    if (error.name === 'TimeoutError') {
+        return 'timeout';
+    }
+    if (error instanceof assert.AssertionError) {
+        return 'assertion';
+    }
+    const knownExceptions = ['EvalError', 'ReferenceError', 'TypeError', 'SyntaxError'];
+    if (knownExceptions.includes(error.name)) {
+        return error.name;
+    }
+    // Playwright can wrap browser exceptions in an Error with an API prefix.
+    const exception = /^(?:[\w.]+: )?(?:Uncaught )?(EvalError|ReferenceError|TypeError|SyntaxError):/;
+    return exception.exec(error.message)?.[1] || 'browser or I/O error';
+}
+
+async function waitForCheck(page, predicate, arg) {
+    // Keep polling in Node. waitForFunction evaluates source text inside
+    // the document, where the player's CSP can reject eval.
+    const start = performance.now();
+    do {
+        if (await page.evaluate(predicate, arg)) {
+            return;
+        }
+        await delay(50);
+    } while (performance.now() - start < checkTimeout);
+    const error = new Error('Browser condition was not met');
+    error.name = 'TimeoutError';
+    throw error;
 }
 
 // Howler creates detached HTMLAudioElements. Read their native state without
 // driving the player through its internals or replacing the media implementation.
 async function audioMatches(page, name, condition, minimumTime = 0.25) {
-    await page.waitForFunction(({ url, condition, minimumTime }) => {
+    await waitForCheck(page, ({ url, condition, minimumTime }) => {
         const nodes = sound?._sounds.map((entry) => entry._node) ?? [];
         return nodes.some((audio) => {
             if (!(audio instanceof HTMLAudioElement) || audio.currentSrc !== url || audio.error) {
@@ -58,22 +99,36 @@ async function check() {
         if (url.origin === 'https://www.gstatic.com' &&
             url.pathname === '/cv/js/sender/v1/cast_sender.js') {
             blockedCast += 1;
-            trace.push({ event: 'cast-loader-blocked' });
+            record({ event: 'cast-loader-blocked' });
         } else {
             blockedOther += 1;
-            trace.push({ event: 'unexpected-external-request-blocked' });
+            record({ event: 'unexpected-external-request-blocked' });
         }
         return route.abort();
     });
     const page = await context.newPage();
-    page.setDefaultTimeout(8_000);
-    page.on('pageerror', () => trace.push({ event: 'page-error' }));
+    page.setDefaultTimeout(checkTimeout);
+    let firstPageError;
+    page.on('pageerror', (error) => {
+        if (!firstPageError) {
+            firstPageError = { step: phase, kind: errorKind(error) };
+            record({ event: 'page-error', ...firstPageError });
+        }
+    });
     page.on('response', (response) => {
         const url = new URL(response.url());
         if (url.origin === origin) {
-            const target = url.pathname.startsWith(media) ? 'media' :
-                url.pathname.startsWith('/static/') ? 'static' : 'application';
-            trace.push({ event: 'response', target, status: response.status() });
+            let target = 'application';
+            if (url.pathname.startsWith(media)) {
+                target = 'media';
+            } else if (url.pathname === '/music/album/') {
+                target = 'album-details';
+            } else if (url.pathname.startsWith('/static/album-art/')) {
+                target = 'album-art';
+            } else if (url.pathname.startsWith('/static/')) {
+                target = 'static';
+            }
+            record({ event: 'response', target, status: response.status() });
         }
     });
 
@@ -94,24 +149,32 @@ async function check() {
     assert.equal(player.pathname, '/music/play/');
     assert.equal(player.searchParams.get('path'), album);
 
-    step('album details, generated art and unavailable Cast');
-    await page.waitForFunction(() =>
-        document.querySelector('#album-art').naturalWidth === 400 &&
-        document.querySelectorAll('#track-list li').length === 2);
+    step('album track list renders two entries');
+    await waitForCheck(page, () => document.querySelectorAll('#track-list li').length === 2);
+    step('album artist metadata');
     assert.equal(await page.locator('#artist-name').innerText(), 'Fixture ensemble');
+    step('album title metadata');
     assert.equal(await page.locator('#album-name').innerText(), album);
+    step('generated artwork URL');
     const art = await page.locator('#album-art').getAttribute('src');
     assert.match(art, /^\/static\/album-art\/[a-f0-9]{12}\.jpg$/);
+    step('generated artwork loads in the browser');
+    await waitForCheck(page, () => document.querySelector('#album-art')?.naturalWidth === 400);
+    step('generated artwork HTTP response');
     const image = await context.request.get(origin + art, { maxRedirects: 0 });
     assert.equal(image.status(), 200);
+    step('generated artwork MIME type');
     assert.match(image.headers()['content-type'], /^image\/jpeg\b/);
+    step('Cast loader blocked');
+    await page.waitForLoadState('load');
     assert.ok(blockedCast > 0);
+    step('Cast framework unavailable');
     assert.equal(await page.evaluate(() => Boolean(window.cast?.framework)), false);
 
     step('encoded MP3, MIME, byte range and missing files');
     const request = async (name, path, headers) => {
         const response = await context.request.get(origin + path, { headers, maxRedirects: 0 });
-        trace.push({ event: 'http-check', name, status: response.status() });
+        record({ event: 'http-check', name, status: response.status() });
         return response;
     };
     const full = await request('full-track', trackPath(intro));
@@ -178,8 +241,13 @@ async function check() {
     const download = await downloadPending;
     assert.equal(download.suggestedFilename(), intro + '.mp3');
     assert.deepEqual(await readFile(await download.path()), bytes);
+    step('no unexpected external requests');
     assert.equal(blockedOther, 0);
-    assert.equal(trace.some((entry) => entry.event === 'page-error'), false);
+    step('no uncaught JavaScript exceptions');
+    if (firstPageError) {
+        record({ event: 'page-error', ...firstPageError });
+    }
+    assert.equal(firstPageError, undefined);
 }
 
 (async () => {
@@ -189,9 +257,7 @@ async function check() {
     } catch (error) {
         // Keep the CI trace useful without emitting Playwright's raw errors,
         // request URLs, browser console, screenshots, paths or fixture bytes.
-        const kind = error.name === 'TimeoutError' ? 'timeout' :
-            error instanceof assert.AssertionError ? 'assertion' : 'browser or I/O error';
-        console.error(JSON.stringify({ failedStep: phase, kind, trace }, null, 2));
+        console.error(JSON.stringify({ failedStep: phase, kind: errorKind(error), trace }, null, 2));
         process.exitCode = 1;
     } finally {
         await context?.close();
