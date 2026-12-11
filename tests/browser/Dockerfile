@@ -14,5 +14,5 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/opt/browser/chromium
 RUN uv pip install --python /opt/venv/bin/python --no-deps \
       --target /opt/browser/wsgi gunicorn==23.0.0 \
     && npm install --prefix /opt/browser --no-audit --no-fund --ignore-scripts \
-      playwright-core@1.58.2 \
+      playwright-core@1.61.0 \
     && /opt/browser/node_modules/.bin/playwright-core install --only-shell chromium

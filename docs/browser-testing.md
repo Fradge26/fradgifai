@@ -5,7 +5,7 @@ The **Run browser playback acceptance tests** step in Runtime checks invokes
 workflow's `fradgifai-ci:<sha>` image, which supplies Ubuntu 26.04, the locked
 Python environment and FFmpeg 8.0.1-3ubuntu2. Browser-only dependencies are
 Gunicorn 23.0.0 from PyPI, Apache and system libraries from Ubuntu, and
-`playwright-core@1.58.2` from npm. The Playwright package's browser manifest
+`playwright-core@1.61.0` from npm. The Playwright package's browser manifest
 pins the Chromium headless shell revision. Dependency installation and the
 Chromium download occur during image build.
 
