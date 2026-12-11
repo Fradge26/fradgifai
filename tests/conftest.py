@@ -29,7 +29,6 @@ def backend(tmp_path, monkeypatch):
     monkeypatch.setattr(music, "MUSIC_DIR", media / "music/complete")
     monkeypatch.setattr(paths, "ALBUMS_JSON_PATH", catalog)
     monkeypatch.setattr(paths, "catalog_override", str(catalog))
-    monkeypatch.setattr(main, "catalog_override", str(catalog))
     monkeypatch.setattr(main, "ALBUM_ART_DIR", art)
     monkeypatch.setattr(music, "ALBUM_ART_DIR", art)
     monkeypatch.setitem(main.app.config, "TESTING", True)

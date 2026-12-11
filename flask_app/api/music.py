@@ -2,11 +2,13 @@ import hashlib
 import io
 import logging
 import os
+from pathlib import Path
+from uuid import uuid4
 from PIL import Image
 from urllib.parse import quote
 from flask import abort, jsonify, redirect, send_from_directory, request, render_template, url_for
 from mutagen import File, MutagenError
-from mutagen.id3 import ID3, APIC
+from mutagen.id3 import APIC
 
 from . import music_bp
 from ..paths import (
@@ -14,10 +16,9 @@ from ..paths import (
     ALBUM_ART_DIR_URL,
     MUSIC_DIR,
     MUSIC_DIR_REL,
+    unlinked_regular_file,
+    symlink_free,
 )
-
-
-logging.debug(f"api started: {__file__}")
 
 
 @music_bp.route('/favicon.ico')
@@ -69,8 +70,6 @@ def open_directory():
 
 @music_bp.route('/album/', methods=['GET'])
 def get_album():
-    # Get the folder path from the query parameter
-    logging.debug(f"api endpoint /album called")
     folder_path = request.args.get('path', default='', type=str)
     try:
         album_path = resolve_music_subpath(folder_path)
@@ -80,7 +79,7 @@ def get_album():
     try:
         try:
             track_candidates = list_music_files(album_path)
-        except FileNotFoundError:
+        except (FileNotFoundError, NotADirectoryError):
             return jsonify({'error': 'Album not found'}), 404
         track_durations, audio_file = discover_tracks(album_path, track_candidates)
         if not track_durations:
@@ -94,12 +93,11 @@ def get_album():
             'albumArt': album_art,
             "albumInfo": album_info
         }
-        logging.debug(f"{out_dict=}")
         return jsonify(out_dict)
 
-    except Exception as e:
-        logging.debug(f"Exception: {e}")
-        return jsonify({'error': str(e)}), 500
+    except (OSError, ValueError, MutagenError, IndexError, Image.DecompressionBombError):
+        logging.getLogger(__name__).warning("Album details unavailable")
+        return jsonify(error="Could not load album details"), 500
 
 
 def discover_tracks(album_path, track_candidates):
@@ -107,15 +105,12 @@ def discover_tracks(album_path, track_candidates):
     track_durations = {}
     metadata_track = None
     for filename in track_candidates:
-        try:
-            track_path = resolve_music_subpath(os.path.join(album_path, filename))
-        except ValueError:
-            continue
-        if not os.path.isfile(track_path):
+        track_path = Path(album_path) / filename
+        if not unlinked_regular_file(track_path):
             continue
         lowercase_extension = filename.endswith(".mp3")
         try:
-            audio = File(track_path)
+            audio = File(str(track_path))
         except (OSError, MutagenError):
             if lowercase_extension:
                 raise
@@ -134,13 +129,12 @@ def discover_tracks(album_path, track_candidates):
 
 
 def resolve_music_subpath(folder_path):
-    candidate_path = os.path.realpath(os.path.join(MUSIC_DIR, folder_path))
-    music_root = os.path.realpath(MUSIC_DIR)
-
-    if os.path.commonpath([music_root, candidate_path]) != music_root:
+    if music_directory_url(folder_path or ".") is None:
         raise ValueError("Invalid album path")
-
-    return candidate_path
+    candidate = MUSIC_DIR / folder_path
+    if not candidate.is_relative_to(MUSIC_DIR) or not symlink_free(candidate):
+        raise ValueError("Invalid album path")
+    return str(candidate)
 
 
 @music_bp.get("/album_list")
@@ -152,7 +146,6 @@ def list_music_files(folder):
     filenames = os.listdir(folder.encode("utf-8"))
     out_files = [f.decode('utf-8').encode('utf-8', "surrogatepass").decode('utf-8') for f in filenames]
     out_files = [f for f in out_files if f.lower().endswith(".mp3")]
-    logging.debug(f"out_files: {out_files}")
     return out_files
 
 
@@ -160,31 +153,40 @@ def get_album_art_path(album_path, audio):
     hash_object = hashlib.sha256(album_path.encode('utf-8'))
     short_hash = hash_object.hexdigest()[:12]
     album_art_filename = short_hash + ".jpg"
-    album_art_filepath = os.path.join(ALBUM_ART_DIR, album_art_filename)
-    album_art_rel_filepath = os.path.join(ALBUM_ART_DIR_URL, album_art_filename)
+    cached = ALBUM_ART_DIR / album_art_filename
+    artwork_url = f"{ALBUM_ART_DIR_URL}/{album_art_filename}"
+    default_url = f"{ALBUM_ART_DIR_URL}/default_album_art.jpg"
 
-    if os.path.exists(album_art_filepath):
-        return album_art_rel_filepath
-    ALBUM_ART_DIR.mkdir(parents=True, exist_ok=True)
-    folder_img = next((f for f in os.listdir(album_path) if f.lower().endswith('.jpg')), None)
-    if folder_img:
-        with Image.open(os.path.join(album_path, folder_img)) as img:
-            img_resized = img.resize((400, 400))  # Example: Resize to 800x600
-            img_rgb = img_resized.convert('RGB')
-            img_rgb.save(album_art_filepath, "JPEG")
-        return album_art_rel_filepath
+    if not symlink_free(cached):
+        return default_url
+    if cached.is_file():
+        return artwork_url
 
-    for tag in audio.values():
+    for cover in Path(album_path).iterdir():
+        if cover.suffix.lower() == ".jpg" and unlinked_regular_file(cover):
+            with Image.open(cover) as image:
+                publish_artwork(cached, image.resize((400, 400)))
+            return artwork_url
+
+    for tag in audio.values() if audio is not None else ():
         if isinstance(tag, APIC):
-            logging.debug("2")
-            album_art_data = tag.data
-            image = Image.open(io.BytesIO(album_art_data))
-            image = image.convert("RGB")
-            image.save(album_art_filepath, "JPEG")
-            logging.debug(f"Album art extracted to: {album_art_filepath}")
-            return album_art_rel_filepath
-    else:
-        return os.path.join(ALBUM_ART_DIR_URL, "default_album_art.jpg")
+            with Image.open(io.BytesIO(tag.data)) as image:
+                publish_artwork(cached, image)
+            return artwork_url
+
+    return default_url
+
+
+def publish_artwork(path, image):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f".{uuid4().hex}.tmp")
+    output = temporary.open("xb")
+    try:
+        with output:
+            image.convert("RGB").save(output, "JPEG")
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def get_audio_file_info(audio):
@@ -200,8 +202,6 @@ def get_audio_file_info(audio):
             artist = 'Unknown Artist'
 
         if 'TALB' in audio:  # For MP3 ID3 tags
-            # logging.debug(f"TALB: {audio['TALB']}")
-            # logging.debug(f"TALB: {audio['TALB'][0]}")
             album = audio['TALB'][0]
         elif 'album' in audio:
             album = audio['album'][0]

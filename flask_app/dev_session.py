@@ -5,7 +5,13 @@ import signal
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from werkzeug.serving import make_server
+from werkzeug.serving import WSGIRequestHandler, make_server
+
+
+class PrivateRequestHandler(WSGIRequestHandler):
+    def log(self, type, message, *args):
+        # Werkzeug request diagnostics include peer addresses and raw URLs.
+        pass
 
 
 def stop_session(signum, frame):
@@ -29,7 +35,9 @@ def main():
 
             from .main import app
 
-            with make_server("127.0.0.1", 0, app) as server:
+            with make_server(
+                "127.0.0.1", 0, app, request_handler=PrivateRequestHandler
+            ) as server:
                 print(f"Session state: {root}", flush=True)
                 print(f"Listening on http://127.0.0.1:{server.server_port}", flush=True)
                 server.serve_forever()

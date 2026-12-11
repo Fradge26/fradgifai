@@ -424,3 +424,34 @@ assert result.exit_code == 0, result.output
         assert first_root.exists()
         assert fetch(first_url, art_url)
     assert not first_root.exists()
+
+
+def test_default_static_paths_reject_artwork_symlinks(tmp_path, scratch_checkout):
+    static = scratch_checkout / "static"
+    art = static / "album-art"
+    art.mkdir(exist_ok=True)
+    name = "012345abcdef.jpg"
+    outside = tmp_path / "private.jpg"
+    outside.write_bytes(b"private")
+    (art / name).symlink_to(outside)
+    (static / "alias.jpg").symlink_to(outside)
+
+    run_app_script(
+        f"""
+from flask_app.main import app
+with app.test_client() as client:
+    assert client.get("/static/album-art/{name}").status_code == 404
+    assert client.get("/static/alias.jpg").status_code == 404
+""",
+        checkout=scratch_checkout,
+    )
+
+
+def test_disposable_session_log_omits_request_targets(tmp_path):
+    with session(tmp_path, "privacy.log") as (_, url):
+        fetch(url, "/search?q=synthetic-private-search")
+        fetch(url, "/music/play/?path=synthetic-private-album")
+
+    log = (tmp_path / "privacy.log").read_text()
+    assert "synthetic-private" not in log
+    assert "GET " not in log
