@@ -104,14 +104,9 @@ Use versioned Ubuntu 26.04 LTS VM images for agent sessions and build verificati
 
 ## WSGI hosting evaluation
 
-| Criterion | Apache with mod_wsgi daemon mode | Gunicorn behind Apache |
-| --- | --- | --- |
-| Python independence | mod_wsgi is built against a specific Python installation. Its virtual environment must use that installation. Check distro package availability for 3.14 and whether 3.15 would require a separately built and patched module. [mod_wsgi virtual environments](https://modwsgi.readthedocs.io/en/master/user-guides/virtual-environments.html) | Gunicorn runs under the app's locked interpreter independently of Apache. Verify availability and updates for the chosen interpreter and all dependencies. |
-| Deployment simplicity | Apache manages WSGI daemon processes and media in one service. Python changes can require a matching module build and Apache restart. | Adds a Gunicorn service and an Apache proxy configuration. App worker restarts and Python upgrades can be handled separately from Apache. |
-| Security | Run Flask in a dedicated unprivileged daemon process and verify file permissions and error handling. The media alias requires its own access checks in either design. | Run Gunicorn under a dedicated identity on a permissioned Unix socket or a loopback-only listener. Verify socket permissions or peer restrictions and which forwarded headers Apache sets and Flask trusts. [Gunicorn deployment guidance](https://gunicorn.org/deploy/) |
-| Media delivery | Apache serves authorised media directly under `/media/`. Verify same-origin playback, Range requests, MIME types, path encoding and access policy. | Apache keeps the same media role. Proxy Flask routes only and verify aliases cannot bypass the approved policy or be shadowed by proxy rules. |
-
-Gunicorn behind Apache is the provisional preference because the app can change Python independently of Apache. Retaining mod_wsgi in daemon mode remains viable if the matching package and upgrade path are straightforward and the single-service setup wins in practice. Before choosing, compare clean installs, start/restart, readiness, logs, proxy or process trust, file permissions, media behavior and rollback in disposable guests. Prove locked resolution and install on Python 3.14 and 3.15, including native dependencies, pytest, Ruff, Playwright and the Chromium/FFmpeg playback path. Prefer 3.15 if it passes without unsupported packages, a bespoke interpreter or module maintenance, or special LXC privileges. Record the evidence and any blocker. [Python 3.15 release schedule](https://peps.python.org/pep-0790/) · [Playwright system requirements](https://playwright.dev/python/docs/intro)
+The [issue #11 evaluation](runtime-evaluation.md) records the package and CI
+evidence, the provisional Python 3.14.4 fallback with Gunicorn behind Apache,
+and the remaining Ubuntu 26.04 guest and unprivileged LXC qualification checks.
 
 ## Test and regression layers
 
