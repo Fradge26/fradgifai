@@ -18,14 +18,14 @@ FOLDER_TRACKS = ("02 Finale.mp3", "01 Intro #%.mp3")
 EPOCH = 946684800
 
 
-def encode_track(path, frequency, album, artist, *, album_artist=None):
+def encode_track(path, frequency, album, artist, *, album_artist=None, duration=0.3):
     metadata = {"album": album, "artist": artist, "date": "2000", "title": path.stem}
     if album_artist is not None:
         metadata["album_artist"] = album_artist
 
     command = [
         "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "lavfi",
-        "-i", f"sine=frequency={frequency}:sample_rate=44100:duration=0.3",
+        "-i", f"sine=frequency={frequency}:sample_rate=44100:duration={duration}",
         "-c:a", "libmp3lame", "-b:a", "64k", "-threads", "1",
         "-fflags", "+bitexact", "-flags:a", "+bitexact", "-id3v2_version", "3",
     ]
@@ -34,7 +34,7 @@ def encode_track(path, frequency, album, artist, *, album_artist=None):
     subprocess.run([*command, str(path)], check=True, timeout=30)
 
 
-def generate(root):
+def generate(root, *, folder_track_duration=0.3):
     version = subprocess.check_output(["ffmpeg", "-version"], text=True, timeout=10)
     actual = version.splitlines()[0].split()[2]
     if actual != FFMPEG_VERSION:
@@ -48,7 +48,7 @@ def generate(root):
     for index, filename in enumerate(FOLDER_TRACKS):
         encode_track(
             folder / filename, 440 + 110 * index, FOLDER_ALBUM, "session singer",
-            album_artist="fixture ensemble",
+            album_artist="fixture ensemble", duration=folder_track_duration,
         )
     Image.new("RGB", (12, 8), "red").save(folder / "Cover.JPG")
     (folder / "notes.txt").write_text("Synthetic session notes\n", encoding="ascii")
