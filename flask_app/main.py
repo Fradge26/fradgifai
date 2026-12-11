@@ -6,6 +6,7 @@ from werkzeug.security import safe_join
 
 from .api import music_bp
 from .home import home_bp
+from .owner_admin import configure_owner_admin
 from .paths import (
     ALBUM_ART_DIR,
     DEFAULT_ALBUM_ART_DIR,
@@ -95,6 +96,7 @@ app.register_blueprint(music_bp, url_prefix="/music")
 app.register_blueprint(video_bp, url_prefix="/video")
 app.register_blueprint(pdf_bp, url_prefix="/pdf")
 app.register_blueprint(search_bp)
+configure_owner_admin(app)
 app.cli.add_command(rebuild_search)
 
 

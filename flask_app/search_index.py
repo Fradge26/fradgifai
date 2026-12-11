@@ -185,9 +185,7 @@ def publish_index(path, snapshot):
             temporary.unlink(missing_ok=True)
 
 
-@click.command("rebuild-search")
-def rebuild_search():
-    """Rebuild the Global Search snapshot and its Music Search projection."""
+def rebuild_snapshot():
     try:
         path = index_path()
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -199,6 +197,13 @@ def rebuild_search():
             "Search rebuild failed. The previous index was kept."
         ) from error
 
+    return snapshot, skipped
+
+
+@click.command("rebuild-search")
+def rebuild_search():
+    """Rebuild the Global Search snapshot and its Music Search projection."""
+    snapshot, skipped = rebuild_snapshot()
     counts = ", ".join(
         f"{label}: {len(snapshot[group])}" for group, label in GROUP_LABELS.items()
     )
