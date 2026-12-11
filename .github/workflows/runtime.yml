@@ -59,3 +59,21 @@ jobs:
                 fi
               '
           done
+      - name: Run browser playback acceptance tests
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          harness=tests/browser/run-ci.sh
+          if [[ ! -f "$harness" ]]; then
+            case "$GITHUB_REF_NAME" in
+              automation/issue-5|automation/issue-5-retry-*)
+                echo "::error::Issue #5 requires the browser acceptance harness"
+                exit 1
+                ;;
+              *)
+                echo "Browser harness is absent on this revision"
+                exit 0
+                ;;
+            esac
+          fi
+          bash "$harness"
