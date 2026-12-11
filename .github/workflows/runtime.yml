@@ -5,6 +5,8 @@ on:
     branches:
       - develop
       - 'automation/issue-*'
+      - 'feature/browser-tests-ci'
+      - 'feature/local-dev-*'
 
 permissions:
   contents: read
