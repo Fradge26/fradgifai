@@ -7,6 +7,11 @@ from .paths import unlinked_regular_file
 
 
 def viewer_file(media_dir, extensions, directories=None):
+    target, media_path = viewer_target(media_dir, extensions, directories)
+    return target.name, quote(media_path)
+
+
+def viewer_target(media_dir, extensions, directories=None):
     files = request.args.getlist("file")
     if len(files) != 1:
         abort(400)
@@ -30,4 +35,4 @@ def viewer_file(media_dir, extensions, directories=None):
     if not target.is_relative_to(media_dir) or not unlinked_regular_file(target):
         abort(404)
 
-    return target.name, quote(media_path)
+    return target, media_path

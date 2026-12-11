@@ -71,6 +71,15 @@ async function showSelectedPlayer() {
     player.setAttribute("playsinline", "");
     player.setAttribute("theme", "dark");
     player.setAttribute("objectfit", "contain");
+    nativePlayer.querySelectorAll("track").forEach((nativeTrack, index) => {
+        const track = nativeTrack.cloneNode();
+        // Movi keys external tracks by language and inserts labels as HTML.
+        track.srclang = `und-x-srt-${index}`;
+        const label = document.createElement("span");
+        label.textContent = nativeTrack.label;
+        track.label = label.innerHTML.replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+        player.append(track);
+    });
     player.setAttribute("src", mediaUrl);
     // Movi reports dimensions here for both its canvas and native playback paths.
     player.addEventListener("resize", ({ detail }) => {

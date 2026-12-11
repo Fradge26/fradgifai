@@ -73,6 +73,26 @@ def generate(root, *, folder_track_duration=0.3):
     pending.mkdir(parents=True)
     encode_track(pending / "pending.mp3", 220, "Pending", "fixture soloist")
 
+    movies = root / "media/movies"
+    movies.mkdir(parents=True)
+    subprocess.run(
+        [
+            "ffmpeg", "-nostdin", "-loglevel", "error", "-f", "lavfi",
+            "-i", "testsrc2=size=96x64:rate=12:duration=12", "-c:v", "libvpx",
+            "-threads", "1", str(movies / "Subtitle sample.webm"),
+        ],
+        check=True,
+        timeout=30,
+    )
+    (movies / 'Café <& "alternate">.SRT').write_text(
+        "1\n00:00:00,000 --> 00:00:04,000\nFirst line\nSecond line\n\n"
+        "2\n00:00:06,000 --> 00:00:10,000\nAfter the seek\n",
+        encoding="utf-8-sig",
+    )
+    (movies / "Different.srt").write_text(
+        "1\n00:00:06,000 --> 00:00:10,000\nAlternate track\n", encoding="utf-8",
+    )
+
     # The homepage ranks folders by mtime. Give every album a fixed, distinct time.
     for index, path in enumerate(sorted(root.rglob("*"))):
         timestamp = EPOCH + index
