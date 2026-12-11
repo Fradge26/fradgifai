@@ -1,0 +1,7 @@
+# Playwright bundles the manifest for its exact Chromium revision.
+playwright==1.58.2
+greenlet==3.3.2
+pyee==13.0.0
+typing-extensions==4.15.0
+gunicorn==23.0.0
+# Gunicorn uses packaging, which is already installed by the locked pytest group.
