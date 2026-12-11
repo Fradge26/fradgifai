@@ -40,12 +40,15 @@ comparison. This record uses observed CT 222 results.
 | Startup with locked dependencies | Diagnostic confirmed Python 3.14.4 inside the daemon, then the Flask application returned HTTP 200 | Flask application returned HTTP 200 through Apache using the same Python 3.14.4 environment |
 | Restart to readiness, one observation | Full Apache restart to HTTP 200 in 1.027 s | Gunicorn-only restart to HTTP 200 in 1.168 s, after one transient HTTP 503 |
 | Configuration rollback rehearsal | Missing WSGI script returned HTTP 404. Restoring the saved configuration and restarting returned HTTP 200 | Invalid application import returned HTTP 503. Restoring the saved unit and restarting returned HTTP 200 after a readiness retry |
-| Encoded media through HTTPS gateway | Anonymous range returned HTTP 401 HTML. With a verified session, the same range returned HTTP 206, `audio/mpeg`, and 32 bytes | Same result |
+| Encoded media through HTTPS gateway | Missing, tampered, and expired sessions returned HTTP 401 for full and range requests. A verified session returned HTTP 206, `audio/mpeg`, and the exact 32 fixture bytes at `Content-Range: bytes 0-31/96703` | Same result |
 | Browser playback | Chromium completed ALTCHA, played the encoded same-origin synthetic MP3, and resumed playback after a seek | Same result |
+| Forwarded authority and scheme, first qualification run | Failed: WSGI saw `ct222.test` without the test port and scheme `http`. A client-supplied forwarded host reached the application. | Failed: WSGI saw scheme `https` but the host lacked the test port. Apache appended the canonical hostname to the client-supplied forwarded host. |
 
 The locked pytest suite passed **151 tests in 12.19 s**. Ruff's format check
-reported 16 files needing formatting on the pinned baseline. The captured
-output does not establish the lint exit status.
+reported 16 files needing formatting on the pinned baseline. The first lint
+invocation exited 1 and reported ten source findings. An additional E902
+was caused by a stray argument in the probe. A corrected lint invocation
+is pending.
 
 ## Operational comparison and outstanding evidence
 
@@ -57,12 +60,12 @@ output does not establish the lint exit status.
   continues to own the media alias, while application requests can see a
   transient 503 during a Gunicorn restart. Check the service and Apache
   proxy independently during upgrades and rollback.
-- Pending on CT 222: Ruff lint exit status, effective WSGI HTTPS scheme and
-  host, forwarded-header handling, and confirmation that the returned range
-  matches the exact requested fixture bytes and Content-Range. Also pending:
-  absence of media bytes for full and range requests with tampered or expired
-  sessions. Record the observed results for both origins before accepting
-  the ingress comparison.
+- Pending on CT 222: rerun ingress qualification after pinning the upstream
+  test authority to `ct222.test:18443`, stripping the client-supplied
+  `X-Forwarded-Host`, and limiting mod_wsgi's scheme trust to the gateway
+  peer at `127.0.0.2`. Require HTTPS scheme and the full authority in both
+  WSGI environments for normal and spoofed requests. Repeat session denial,
+  exact range-byte and browser playback checks on both origins.
 - The rollback rehearsal restored service configuration. It did not test
   rolling back a deployable release artifact. Issue #12 owns adoption of
   the selected runtime. The artifact and external consumer contract remains
