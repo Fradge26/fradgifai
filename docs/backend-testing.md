@@ -29,3 +29,9 @@ CI runs `python -P -m coverage run --branch --source=flask_app -m pytest -o addo
 Source review confirmed the retired location route and lookup are absent from the Flask application. CI run `48681902210` (attempt 1) failed for candidate `1f3c876`. The run traceback was unavailable. Source inspection identified a setup error in the dangling artwork cache link regression. The fallback artwork request leaves the cache absent, so creating `generated/art` without its parent raises `FileNotFoundError` before the symlink assertions. The test now creates the parent directory as part of its setup.
 
 Application regression results for the repair are pending CI. The existing runtime workflow runs the coverage and pytest commands above twice with external networking disabled. No hosted requests or production data are required by these tests. Hosted results remain pending Ops evidence.
+
+The owner administration tests use a synthetic WSGI ingress and test-only
+signing key. They cover owner admission, spoofed HTTP identity, anonymous
+cookies, missing or invalid CSRF, expired and tampered sessions, audit outcomes,
+and snapshot preservation after a failed rebuild. Hosted validation must
+exercise the actual Ops proxy, private origin routing and audit destination.

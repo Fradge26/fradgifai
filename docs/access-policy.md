@@ -31,6 +31,17 @@ Use bounded input, output escaping, short-term duplicate suppression and action-
 
 The owner signs in through a separate ops-controlled administrative boundary. Authenticated admin actions require server-side authorisation and CSRF protection where applicable. Record administrative changes separately from listening traffic. Never use a public submission or vote to authorise autonomous application changes.
 
+## Owner ingress application contract
+
+Ops can expose `/admin/` on a dedicated HTTPS owner host. Keep the Flask origin private and deny the admin prefix on listener ingress, including aliases and requests whose paths normalize to that prefix. Ops owns owner authentication, credentials and recovery. After successful authentication on the owner ingress, a trusted origin-side WSGI adapter sets `fradgifai.owner_ingress` to the Python boolean `True` and `REMOTE_USER` to the authenticated principal. Strip client-supplied identity and forwarding headers at the edge. The adapter must establish the authenticated ingress independently of client-controlled headers, hostnames and cookies. Requests reaching Flask without both trusted values are denied on the owner endpoints.
+
+Set `FRADGIFAI_OWNER_ADMIN_PRINCIPAL` to the exact authorised principal and `FRADGIFAI_OWNER_ADMIN_SIGNING_KEY` to an independent high-entropy secret shared by the application's workers. Both are required at startup to enable owner access. Removing either setting disables Flask owner access after restart. Rotating the key invalidates existing owner sessions.
+
+- `GET /admin/` returns JSON with a `csrf_token` and a signed 15-minute owner cookie. The cookie is host-only, scoped to `/admin/`, and uses Secure, HttpOnly and SameSite=Strict. Owner responses use `Cache-Control: no-store`.
+- `POST /admin/rebuild-search` requires the trusted owner ingress, the owner cookie and the matching `X-CSRF-Token` header. It returns 200 after publishing a complete snapshot, 403 when authorisation or CSRF validation fails, and 503 when the rebuild fails or another rebuild holds the lock. The scan runs synchronously under the same non-blocking lock as the operator CLI and publishes by atomic replacement. Before exposing the route, Ops must bound rebuild request frequency and resource use for the hosted library.
+- `GET /music/album_list` remains retired with HTTP 410. The operator CLI and its scheduling continue to work independently of owner ingress. Future moderation routes can use the same admin blueprint and its authorisation and CSRF checks.
+- HTTP rebuild outcomes emit fixed action and result fields through the `fradgifai.owner_audit` logger. Configure a dedicated restricted log destination with propagation disabled before exposing owner ingress. Keep those records separate from access logs. They contain no principal name, cookies, token values, media paths or listener activity.
+
 ## Ownership and validation
 
 Prefer enforcement in an independent gateway under `fradgifai-ops`. Ops owns challenge verification, cookie signing keys, replay and rate-limit state, admin authentication, private origin routing and hosted enforcement. Application tickets can define route contracts, handle expired access and implement feedback workflows. Test these interfaces locally using synthetic media and a gateway double or disposable local instance with test-only keys. Agent VMs and app build CI require no hosted gateway credentials or management access.
