@@ -115,6 +115,18 @@ player, and the browser saves the selection locally when storage is available.
 The page uses native playback if JavaScript is disabled, the Movi module fails
 to load, or Movi emits a playback error.
 
+Both players offer regular sibling `.srt` files, including uppercase extensions,
+in filename order. Each option uses the filename as its label. Sidecar subtitles
+start off and can be changed or turned off in the player's subtitle menu. Movi
+also offers embedded tracks.
+
+`GET /video/subtitle` takes the same encoded `file` parameter and one `track`
+basename. It revalidates the video and subtitle, converts UTF-8 SRT to WebVTT
+on request and serves it as `text/vtt` with private, no-store caching. Invalid
+parameters return HTTP 400. Missing or inaccessible tracks return HTTP 404,
+and malformed tracks return HTTP 422. Video playback can continue when a
+subtitle fails to load.
+
 The navbar and video header take their natural height. The title and player
 menu start at the left gutter and share a row when space permits. The menu
 wraps as a unit. The playback area has matching `0.5rem` left, right and
@@ -137,8 +149,19 @@ Check the three gutters and confirm that the controls remain reachable by
 scrolling in a short viewport. Disable JavaScript and reload to check the
 title and native playback layout with the menu hidden. Switch players while a
 clip is playing and check that playback stops and only the selected player is
-shown. Reload to verify the saved choice. With Movi selected, block jsDelivr
-and reload the MP4 page to check native playback and the direct link.
+shown. Reload to verify the saved choice. The offline browser harness checks
+Movi track registration with a test element, then blocks the module to check
+native fallback, track selection, cue timing during playback and after seeking,
+and switching subtitles off. To verify Movi 0.4.1 itself, load the pinned module
+in an authorised development browser session. Test with a synthetic video with
+an embedded track and two differently named SRTs. Check that the menu initially
+shows Off, lists the filenames and the embedded track, and displays the right
+cues during playback and after seeking. Switch tracks and then select Off.
+
+Before hosted rollout, verify that the ops-owned anonymous gateway protects
+the subtitle endpoint under the same policy as the player page. Check that a
+direct subtitle request without a valid anonymous cookie is denied or
+challenged, and that the same request with a valid cookie returns WebVTT.
 
 ## Compatibility points
 

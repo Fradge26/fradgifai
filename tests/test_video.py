@@ -129,3 +129,69 @@ def test_video_rejects_missing_files_directories_and_symlinks(backend, tmp_path)
         "/media/tv/clip.mp4",
     ):
         assert backend.get("/video/player", query_string={"file": path}).status_code == 404
+
+
+def test_sibling_subtitle_discovery_and_conversion(backend, tmp_path):
+    folder = tmp_path / "media/tv/Season 1"
+    folder.mkdir(parents=True)
+    (folder / "Episode.mp4").touch()
+    special_name = 'Café <& "alternate"> +#%.SRT'
+    (folder / special_name).write_bytes(
+        "1\r\n00:00:00,100 --> 00:00:01,234\r\nCafé\r\nSecond line\r\n\r\n"
+        "2\r\n00:01:00,000 --> 00:01:02,000\r\nLater\r\n".encode("utf-8-sig")
+    )
+    (folder / "Different.srt").write_text(
+        "1\n00:00:00,000 --> 00:00:01,000\nAlternate\n", encoding="utf-8",
+    )
+    (folder / "Directory.srt").mkdir()
+    (folder / "Directory.srt/Nested.srt").touch()
+    (folder / "Alias.srt").symlink_to(folder / "Different.srt")
+    (folder / "Outside.srt").symlink_to(folder / "Directory.srt/Nested.srt")
+    (folder / "Another.vtt").touch()
+    query = {"file": "/media/tv/Season 1/Episode.mp4"}
+
+    page = backend.get("/video/player", query_string=query).get_data(as_text=True)
+    assert re.findall(r'<track .* label="([^"]+)">', page) == [
+        "Café &lt;&amp; &#34;alternate&#34;&gt; +#%.SRT", "Different.srt",
+    ]
+    assert not re.search(r"<track[^>]*\bdefault\b", page)
+
+    response = backend.get("/video/subtitle", query_string={**query, "track": special_name})
+    assert response.status_code == 200
+    assert response.mimetype == "text/vtt"
+    assert response.cache_control.private and response.cache_control.no_store
+    assert response.get_data(as_text=True) == (
+        "WEBVTT\n\n00:00:00.100 --> 00:00:01.234\nCafé\nSecond line\n\n"
+        "00:01:00.000 --> 00:01:02.000\nLater\n"
+    )
+    response = backend.get("/video/subtitle", query_string={**query, "track": "Different.srt"})
+    assert response.get_data(as_text=True) == "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nAlternate\n"
+
+    for name in ("Alias.srt", "Outside.srt", "Directory.srt", "Missing.srt"):
+        assert backend.get("/video/subtitle", query_string={**query, "track": name}).status_code == 404
+    for name in ("/Different.srt", "Directory.srt/Nested.srt", "../Different.srt",
+                 "Directory.srt\\Nested.srt", "Another.vtt", "Invalid\x00.srt"):
+        assert backend.get("/video/subtitle", query_string={**query, "track": name}).status_code == 400
+    assert backend.get("/video/subtitle", query_string=query).status_code == 400
+    duplicate = [*query.items(), ("track", special_name), ("track", special_name)]
+    assert backend.get("/video/subtitle", query_string=duplicate).status_code == 400
+
+    (folder / "Episode.mp4").unlink()
+    assert backend.get("/video/subtitle", query_string={**query, "track": special_name}).status_code == 404
+
+
+@pytest.mark.parametrize("content", [
+    b"not a subtitle", b"\xff", b"",
+    b"1\n00:00:02,000 --> 00:00:01,000\nBackwards cue",
+    b"1\n00:00:00,000 --> 00:00:02,000\n",
+])
+def test_bad_sibling_subtitle_does_not_break_player(backend, tmp_path, content):
+    folder = tmp_path / "media/movies"
+    folder.mkdir(parents=True)
+    (folder / "Movie.mp4").touch()
+    (folder / "Broken.srt").write_bytes(content)
+
+    query = {"file": "/media/movies/Movie.mp4"}
+    response = backend.get("/video/subtitle", query_string={**query, "track": "Broken.srt"})
+    assert response.status_code == 422
+    assert backend.get("/video/player", query_string=query).status_code == 200

@@ -25,7 +25,11 @@
             </label>
         </header>
         <div id="video-playback">
-            <video id="native-player" src="{{ media_url }}" controls playsinline preload="none"></video>
+            <video id="native-player" src="{{ media_url }}" controls playsinline preload="none">
+                {% for name, url in tracks %}
+                    <track kind="subtitles" src="{{ url }}" srclang="und" label="{{ name }}">
+                {% endfor %}
+            </video>
         </div>
     </main>
 </body>

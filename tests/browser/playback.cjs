@@ -9,6 +9,7 @@ const intro = '01 Intro #%';
 const finale = '02 Finale';
 const media = '/media/music/complete/';
 const trackPath = (name) => media + [album, name + '.mp3'].map(encodeURIComponent).join('/');
+const moviModule = 'https://cdn.jsdelivr.net/npm/movi-player@0.4.1/dist/element.js';
 const trace = [];
 const traceLimit = 80;
 const checkTimeout = 8_000;
@@ -84,6 +85,80 @@ async function audioMatches(page, name, condition, minimumTime = 0.25) {
             }
         });
     }, { url: origin + trackPath(name), condition, minimumTime });
+}
+
+async function checkVideoSubtitles(page) {
+    const url = origin + '/video/player?' + new URLSearchParams({
+        file: '/media/movies/Subtitle sample.webm',
+    });
+    const labels = ['Café <& "alternate">.SRT', 'Different.srt'];
+    step('register Movi tracks before connecting');
+    // The CI stack is offline. Capture the children at connect time using a test element.
+    await page.route(moviModule, (route) => route.fulfill({
+        contentType: 'text/javascript',
+        headers: { 'Access-Control-Allow-Origin': origin },
+        body: `customElements.define("movi-player", class extends HTMLElement {
+            connectedCallback() {
+                this.initialTracks = [...this.querySelectorAll("track")].map((track) => ({
+                    label: track.label, src: track.src, id: track.srclang, default: track.default,
+                }));
+            }
+        });`,
+    }));
+    assert.equal((await page.goto(url)).status(), 200);
+    const movi = page.locator('movi-player');
+    await movi.waitFor({ state: 'attached' });
+    const moviTracks = await movi.evaluate((player) => player.initialTracks);
+    assert.deepEqual(moviTracks.map((track) => track.label), [
+        'Café &lt;&amp; &quot;alternate&quot;&gt;.SRT', 'Different.srt',
+    ]);
+    assert.equal(new Set(moviTracks.map((track) => track.id)).size, labels.length);
+    assert.ok(moviTracks.every((track) => !track.default));
+
+    step('fall back when Movi fails to load');
+    await page.unroute(moviModule);
+    await page.route(moviModule, (route) => route.abort());
+    await page.reload();
+    const player = page.locator('#native-player');
+    await player.waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#video-player-select').inputValue(), 'native');
+    assert.deepEqual(await player.evaluate((video) =>
+        [...video.textTracks].map((track) => [track.label, track.mode])),
+    labels.map((label) => [label, 'disabled']));
+    assert.deepEqual(await player.locator('track').evaluateAll((tracks) =>
+        tracks.map((track) => track.src)), moviTracks.map((track) => track.src));
+
+    step('play browser video with a multiline subtitle');
+    await player.evaluate(async (video) => {
+        video.textTracks[0].mode = 'showing';
+        video.muted = true;
+        await video.play();
+    });
+    await waitForCheck(page, () => {
+        const video = document.querySelector('#native-player');
+        return !video.paused && video.currentTime > 0.2 &&
+            video.textTracks[0].activeCues?.[0]?.text === 'First line\nSecond line';
+    });
+
+    step('seek browser video and switch subtitles');
+    await player.evaluate((video) => {
+        video.pause();
+        video.currentTime = 7;
+    });
+    await waitForCheck(page, () => {
+        const video = document.querySelector('#native-player');
+        return !video.seeking && video.textTracks[0].activeCues?.[0]?.text === 'After the seek';
+    });
+    await player.evaluate((video) => {
+        video.textTracks[0].mode = 'disabled';
+        video.textTracks[1].mode = 'showing';
+    });
+    await waitForCheck(page, () => document.querySelector('#native-player')
+        .textTracks[1].activeCues?.[0]?.text === 'Alternate track');
+    assert.equal(await player.evaluate((video) => {
+        video.textTracks[1].mode = 'disabled';
+        return [...video.textTracks].every((track) => track.mode === 'disabled');
+    }), true);
 }
 
 async function check() {
@@ -241,6 +316,7 @@ async function check() {
     const download = await downloadPending;
     assert.equal(download.suggestedFilename(), intro + '.mp3');
     assert.deepEqual(await readFile(await download.path()), bytes);
+    await checkVideoSubtitles(page);
     step('no unexpected external requests');
     assert.equal(blockedOther, 0);
     step('no uncaught JavaScript exceptions');
