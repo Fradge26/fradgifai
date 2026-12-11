@@ -7,6 +7,7 @@ on:
       - 'automation/issue-*'
       - 'feature/browser-tests-ci'
       - 'feature/local-dev-*'
+      - 'owner/11-ct222-runtime-evidence'
 
 permissions:
   contents: read
