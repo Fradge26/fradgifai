@@ -3,8 +3,8 @@
 ## Recommendation
 
 Retain Python 3.14.4 with Ubuntu's packaged Apache/mod_wsgi for issue #12,
-subject to the pending ingress checks and owner/Ops review. It matches CT
-219's existing topology and passed the measured guest checks. Gunicorn
+subject to owner and Ops review. It matches CT 219's existing topology and
+passed the guest checks with the qualified proxy configuration. Gunicorn
 behind Apache also passed and is a viable alternative if the application
 needs an independent restart lifecycle. The two single-run restart times
 are too close to establish a performance preference.
@@ -31,6 +31,8 @@ comparison. This record uses observed CT 222 results.
 - The mod_wsgi daemon group and Gunicorn service ran as `www-data`. Gunicorn
   listened on loopback behind Apache. Both Apache origins shared the
   synthetic media alias and the same loopback HTTPS Nginx/ALTCHA gateway.
+  The verifier ran as a systemd dynamic user. The checkout was root-owned
+  with mode 0755 and synthetic state was owned by `www-data` with mode 0750.
   Test playback ran as `www-data`.
 
 ## Observed results
@@ -43,14 +45,22 @@ comparison. This record uses observed CT 222 results.
 | Encoded media through HTTPS gateway | Missing, tampered, and expired sessions returned HTTP 401 for full and range requests. A verified session returned HTTP 206, `audio/mpeg`, and the exact 32 fixture bytes at `Content-Range: bytes 0-31/96703` | Same result |
 | Browser playback | Chromium completed ALTCHA, played the encoded same-origin synthetic MP3, and resumed playback after a seek | Same result |
 | Forwarded authority and scheme, first qualification run | Failed: WSGI saw `ct222.test` without the test port and scheme `http`. A client-supplied forwarded host reached the application. | Failed: WSGI saw scheme `https` but the host lacked the test port. Apache appended the canonical hostname to the client-supplied forwarded host. |
+| Forwarded authority and scheme, corrected configuration | Passed: WSGI saw `ct222.test:18443` and scheme `https` for both normal and spoofed requests. No forwarded host reached the application. | Passed: WSGI saw the same authority and scheme. The forwarded host contained only the canonical authority for both requests. |
 
-The locked pytest suite passed **151 tests in 12.19 s**. Ruff's format check
-reported 16 files needing formatting on the pinned baseline. The first lint
-invocation exited 1 and reported ten source findings. An additional E902
-was caused by a stray argument in the probe. A corrected lint invocation
-is pending.
+The locked pytest suite passed **151 tests in 12.19 s**. The corrected Ruff
+lint check exited 1 with **10 source findings**, and the format check
+reported **16 files needing formatting** on the pinned baseline. The first
+lint probe's extra E902 was caused by a stray argument and did not recur.
 
-## Operational comparison and outstanding evidence
+## Qualified proxy configuration and operational comparison
+
+Nginx supplied the fixed HTTPS test authority `ct222.test:18443`, overwrote
+`X-Forwarded-Proto` with `https`, and stripped the incoming
+`X-Forwarded-Host`. The mod_wsgi vhost trusted the scheme header only from
+the Nginx peer at `127.0.0.2`. After these changes, both origins again
+passed session denial, exact range delivery, and Chromium playback and
+seek. The test proxy settings were retained on CT 222 and the temporary
+diagnostic was removed.
 
 - Packaged mod_wsgi follows the distribution's Apache and libpython ABI.
   Keep the interpreter, module, and compatible virtual environment together
@@ -60,13 +70,7 @@ is pending.
   continues to own the media alias, while application requests can see a
   transient 503 during a Gunicorn restart. Check the service and Apache
   proxy independently during upgrades and rollback.
-- Pending on CT 222: rerun ingress qualification after pinning the upstream
-  test authority to `ct222.test:18443`, stripping the client-supplied
-  `X-Forwarded-Host`, and limiting mod_wsgi's scheme trust to the gateway
-  peer at `127.0.0.2`. Require HTTPS scheme and the full authority in both
-  WSGI environments for normal and spoofed requests. Repeat session denial,
-  exact range-byte and browser playback checks on both origins.
-- The rollback rehearsal restored service configuration. It did not test
-  rolling back a deployable release artifact. Issue #12 owns adoption of
-  the selected runtime. The artifact and external consumer contract remains
-  in issue #6.
+- The rollback rehearsal covered service configuration. Issue #12 owns
+  adoption of the selected runtime and proxy configuration, using the
+  deployment's actual HTTPS authority. Release artifact rollback and the
+  external consumer contract remain in issue #6.
