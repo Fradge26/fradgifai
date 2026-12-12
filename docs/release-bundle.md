@@ -2,7 +2,8 @@
 
 Runtime checks builds the bundle on a successful push to `develop` after
 running the locked backend suite and Chromium playback checks. The same
-workflow verifies pull requests targeting `develop`. The bundle targets
+workflow verifies pull requests targeting `develop` and rehearses the build
+on pull requests from this repository. The bundle targets
 Ubuntu 26.04 amd64 with Python 3.14.4 and packaged Apache/mod_wsgi in daemon
 mode. Apache owns media delivery and deployment configuration remains in Ops.
 

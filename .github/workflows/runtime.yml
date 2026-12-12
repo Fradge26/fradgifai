@@ -73,7 +73,10 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           bash tests/browser/run-ci.sh
       - name: Build and verify repeatable release archives
-        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        if: >-
+          (github.event_name == 'push' && github.ref == 'refs/heads/develop') ||
+          (github.event_name == 'pull_request' &&
+           github.event.pull_request.head.repo.full_name == github.repository)
         shell: bash
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"

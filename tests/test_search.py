@@ -7,8 +7,9 @@ from unittest.mock import Mock
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from flask_app import paths, search_index
 from mutagen.id3 import ID3, TALB, TDRC, TPE1
+
+from flask_app import paths, search_index
 
 CATALOG_URL = "/static/json/albums.json"
 

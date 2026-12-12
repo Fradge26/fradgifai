@@ -12,6 +12,7 @@ from urllib.parse import urlencode
 from urllib.request import urlopen
 
 import pytest
+
 from flask_app.paths import APP_ROOT
 from generate_fixtures import FOLDER_ALBUM
 

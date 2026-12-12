@@ -1,4 +1,5 @@
 import pytest
+
 from flask_app import main, paths
 from flask_app.owner_admin import AUDIT_LOG, COOKIE_NAME, SESSION_SECONDS
 

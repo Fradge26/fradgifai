@@ -7,6 +7,8 @@ from unittest.mock import Mock
 from urllib.parse import quote
 
 import pytest
+from PIL import Image
+
 from generate_fixtures import (
     EMBEDDED_ALBUM,
     FALLBACK_ALBUM,
@@ -14,7 +16,6 @@ from generate_fixtures import (
     FOLDER_TRACKS,
     UPPERCASE_ALBUM,
 )
-from PIL import Image
 
 CATALOG_URL = "/static/json/albums.json"
 DEFAULT_ART = "/static/album-art/default_album_art.jpg"
