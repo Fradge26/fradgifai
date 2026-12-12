@@ -7,8 +7,6 @@ from unittest.mock import Mock
 from urllib.parse import quote
 
 import pytest
-from PIL import Image
-
 from generate_fixtures import (
     EMBEDDED_ALBUM,
     FALLBACK_ALBUM,
@@ -16,6 +14,7 @@ from generate_fixtures import (
     FOLDER_TRACKS,
     UPPERCASE_ALBUM,
 )
+from PIL import Image
 
 CATALOG_URL = "/static/json/albums.json"
 DEFAULT_ART = "/static/album-art/default_album_art.jpg"
@@ -89,7 +88,7 @@ def test_homepage_latest_media_starts_collapsed_and_keeps_links(backend, tmp_pat
         {"text": "Café #1", "href": "/music/play/?path=Caf%C3%A9%20%231"}
     ]
     assert backend.get("/latest-media/tv").json == []
-    assert '/static/css/latest-media.css' in page
+    assert "/static/css/latest-media.css" in page
     assert backend.get("/static/css/latest-media.css").mimetype == "text/css"
 
 
@@ -115,7 +114,9 @@ def test_latest_music_ranks_nested_folders_by_directory_time(backend, tmp_path):
     ]
 
 
-def test_latest_media_scans_on_demand_and_expires_after_completion(backend, monkeypatch):
+def test_latest_media_scans_on_demand_and_expires_after_completion(
+    backend, monkeypatch
+):
     from flask_app.home import home_route
 
     now = 0
@@ -176,6 +177,7 @@ def test_latest_media_coalesces_concurrent_requests(backend, monkeypatch):
     scanning = Event()
     second_request = Event()
     release = Event()
+
     def scan(library, extensions):
         scanning.set()
         assert release.wait(5)
@@ -274,20 +276,34 @@ def test_music_player_places_cast_inside_more_options(backend):
     assert icon in page
     assert backend.get(icon).mimetype == "image/svg+xml"
     assert page.count("<google-cast-launcher>") == 1
-    assert page.index('aria-label="Previous Track"') < page.index('aria-label="Play / Pause"')
-    assert page.index('aria-label="Play / Pause"') < page.index('aria-label="Next Track"')
-    assert page.index('aria-label="Next Track"') < page.index('aria-label="More options"')
+    assert page.index('aria-label="Previous Track"') < page.index(
+        'aria-label="Play / Pause"'
+    )
+    assert page.index('aria-label="Play / Pause"') < page.index(
+        'aria-label="Next Track"'
+    )
+    assert page.index('aria-label="Next Track"') < page.index(
+        'aria-label="More options"'
+    )
     assert 'aria-expanded="false" aria-controls="player-options-panel"' in page
     panel = page.split('<div id="player-options-panel" hidden>', 1)[1]
-    assert '<google-cast-launcher></google-cast-launcher>' in panel.split("</div>", 1)[0]
+    assert (
+        "<google-cast-launcher></google-cast-launcher>" in panel.split("</div>", 1)[0]
+    )
     assert 'class="player-option-action" id="cast-button"' in panel
-    warning_icon = "/static/icons/cast_warning_40dp_666666_FILL0_wght700_GRAD0_opsz40.svg"
+    warning_icon = (
+        "/static/icons/cast_warning_40dp_666666_FILL0_wght700_GRAD0_opsz40.svg"
+    )
     assert warning_icon in panel
     assert backend.get(warning_icon).mimetype == "image/svg+xml"
     assert 'role="img" aria-label="Cast unavailable"' in panel
     assert 'class="player-option-action cast-unavailable"' in panel
     for label in (
-        "Previous track", "Play", "Next track", "More options", "Cast to device",
+        "Previous track",
+        "Play",
+        "Next track",
+        "More options",
+        "Cast to device",
         "Cast unavailable",
     ):
         assert f'data-tooltip="{label}"' in page
@@ -313,14 +329,22 @@ def test_album_zip_action_starts_disabled(backend):
     panel = page.split('<div id="player-options-panel" hidden>', 1)[1]
     assert 'id="download-album-zip" disabled' in panel
     assert 'aria-label="Download album ZIP" data-tooltip="Download album ZIP"' in panel
-    action = panel.split('data-tooltip="Download album ZIP"', 1)[1].split("</button>", 1)[0]
+    action = panel.split('data-tooltip="Download album ZIP"', 1)[1].split(
+        "</button>", 1
+    )[0]
     assert "Download album ZIP" not in action
     assert '</div>\n\n    <p id="album-zip-status" role="status"></p>' in page
     icon = "/static/icons/folder_zip_40dp_007BFF_FILL0_wght700_GRAD0_opsz40.svg"
     assert icon in panel
     assert backend.get(icon).mimetype == "image/svg+xml"
-    for module in ("/static/js/album-zip.mjs", "/static/vendor/fflate/0.8.2/browser.mjs"):
-        assert backend.get(module).mimetype in {"text/javascript", "application/javascript"}
+    for module in (
+        "/static/js/album-zip.mjs",
+        "/static/vendor/fflate/0.8.2/browser.mjs",
+    ):
+        assert backend.get(module).mimetype in {
+            "text/javascript",
+            "application/javascript",
+        }
 
 
 def test_browse_directory_link_is_in_player_options(backend):
@@ -366,9 +390,9 @@ def test_catalog_rebuild_replaces_stale_entries(backend, library):
 
     shutil.rmtree(library / "media/music/complete" / FOLDER_ALBUM)
     rebuild_catalog(backend)
-    assert {entry["path"]: entry for entry in backend.get(CATALOG_URL).json["albums"]} == {
-        path: entry for path, entry in by_path.items() if path != FOLDER_ALBUM
-    }
+    assert {
+        entry["path"]: entry for entry in backend.get(CATALOG_URL).json["albums"]
+    } == {path: entry for path, entry in by_path.items() if path != FOLDER_ALBUM}
 
 
 def test_catalog_path_round_trips_to_player(backend, library):
@@ -413,10 +437,38 @@ def test_homepage_orders_recent_complete_albums(backend, library):
 @pytest.mark.parametrize(
     ("path", "tracks", "artist", "album", "art_size", "dominant_channel"),
     [
-        (FOLDER_ALBUM, sorted(FOLDER_TRACKS), "Fixture ensemble", FOLDER_ALBUM, (400, 400), 0),
-        (EMBEDDED_ALBUM, ["Écho.mp3"], "Fixture soloist", "Embedded tones", (16, 10), 2),
-        (FALLBACK_ALBUM, ["01 Tone.mp3"], "Fixture soloist", FALLBACK_ALBUM, None, None),
-        (UPPERCASE_ALBUM, ["01 TONE.MP3"], "Fixture soloist", UPPERCASE_ALBUM, None, None),
+        (
+            FOLDER_ALBUM,
+            sorted(FOLDER_TRACKS),
+            "Fixture ensemble",
+            FOLDER_ALBUM,
+            (400, 400),
+            0,
+        ),
+        (
+            EMBEDDED_ALBUM,
+            ["Écho.mp3"],
+            "Fixture soloist",
+            "Embedded tones",
+            (16, 10),
+            2,
+        ),
+        (
+            FALLBACK_ALBUM,
+            ["01 Tone.mp3"],
+            "Fixture soloist",
+            FALLBACK_ALBUM,
+            None,
+            None,
+        ),
+        (
+            UPPERCASE_ALBUM,
+            ["01 TONE.MP3"],
+            "Fixture soloist",
+            UPPERCASE_ALBUM,
+            None,
+            None,
+        ),
     ],
 )
 def test_album_details_and_artwork(
@@ -428,7 +480,9 @@ def test_album_details_and_artwork(
     assert details["musicFiles"] == tracks
     assert details["albumInfo"] == {"artist": artist, "album": album}
     assert set(details["trackDurations"]) == set(tracks)
-    assert all(0.25 < duration < 0.45 for duration in details["trackDurations"].values())
+    assert all(
+        0.25 < duration < 0.45 for duration in details["trackDurations"].values()
+    )
 
     art_url = details["albumArt"]
     artwork = backend.get(art_url)
@@ -452,7 +506,9 @@ def test_album_details_and_artwork(
     assert len(list((library / "generated/art").iterdir())) == 1
 
 
-def test_album_details_prefers_first_lowercase_track_metadata(backend, library, monkeypatch):
+def test_album_details_prefers_first_lowercase_track_metadata(
+    backend, library, monkeypatch
+):
     music_dir = library / "media/music/complete"
     album_dir = music_dir / EMBEDDED_ALBUM
     directory_order = ["01 TONE.MP3", "Écho.mp3", "02 Tone.mp3"]
@@ -537,7 +593,9 @@ def test_album_details_does_not_open_tracks_outside_library(
     read_audio.assert_called_once_with(str(album_dir.resolve() / "01 Tone.mp3"))
 
 
-@pytest.mark.parametrize("path", ["../downloading/Pending", "/outside-fixture", "bad\0path"])
+@pytest.mark.parametrize(
+    "path", ["../downloading/Pending", "/outside-fixture", "bad\0path"]
+)
 def test_invalid_album_paths(backend, library, path):
     response = album_response(backend, path)
     assert response.status_code == 400
@@ -550,7 +608,9 @@ def test_missing_album_returns_not_found(backend, library):
     assert response.json == {"error": "Album not found"}
 
 
-def test_album_details_returns_not_found_when_no_tracks_survive_filtering(backend, library):
+def test_album_details_returns_not_found_when_no_tracks_survive_filtering(
+    backend, library
+):
     album_dir = library / "media/music/complete" / UPPERCASE_ALBUM
     (album_dir / "01 TONE.MP3").write_bytes(b"not audio")
 
@@ -569,7 +629,10 @@ def test_catalog_selects_mp3_regardless_of_extension_case(backend, library, exte
     response = backend.get(CATALOG_URL)
     assert response.status_code == 200
     assert {entry["path"] for entry in response.json["albums"]} == {
-        FOLDER_ALBUM, EMBEDDED_ALBUM, FALLBACK_ALBUM, UPPERCASE_ALBUM
+        FOLDER_ALBUM,
+        EMBEDDED_ALBUM,
+        FALLBACK_ALBUM,
+        UPPERCASE_ALBUM,
     }
 
 
@@ -611,7 +674,9 @@ def test_open_music_directory_ignores_nonplayable_entries(backend, library):
     assert response.location == "/media/music/complete/Other%20media/"
 
 
-@pytest.mark.parametrize("path", ["", "../movies", "Collection/../Plain", "/tmp", "a\\b"])
+@pytest.mark.parametrize(
+    "path", ["", "../movies", "Collection/../Plain", "/tmp", "a\\b"]
+)
 def test_open_music_directory_rejects_invalid_paths(backend, path):
     response = backend.get("/music/open/", query_string={"path": path})
     assert response.status_code == 400
@@ -703,14 +768,22 @@ def test_album_diagnostics_omit_request_and_library_details(
         "/music/album/",
         query_string={"path": FALLBACK_ALBUM, "q": "synthetic-search"},
         headers={"Referer": "https://example.test/synthetic-signed-url"},
-        environ_overrides={"REMOTE_ADDR": "192.0.2.86", "HTTP_COOKIE": "synthetic-cookie"},
+        environ_overrides={
+            "REMOTE_ADDR": "192.0.2.86",
+            "HTTP_COOKIE": "synthetic-cookie",
+        },
     )
     assert response.status_code == 500
     assert response.json == {"error": "Could not load album details"}
     assert "Album details unavailable" in caplog.text
     for value in (
-        FALLBACK_ALBUM, "01 Tone.mp3", "synthetic-private-storage-path",
-        "synthetic-search", "synthetic-signed-url", "synthetic-cookie", "192.0.2.86",
+        FALLBACK_ALBUM,
+        "01 Tone.mp3",
+        "synthetic-private-storage-path",
+        "synthetic-search",
+        "synthetic-signed-url",
+        "synthetic-cookie",
+        "192.0.2.86",
     ):
         assert value not in caplog.text
 
@@ -722,9 +795,7 @@ def test_retired_location_ignores_forwarded_address_and_makes_no_lookup(
 
     lookup = Mock(side_effect=AssertionError("Unexpected outbound lookup"))
     monkeypatch.setattr(socket, "getaddrinfo", lookup)
-    response = backend.get(
-        "/whereisluke", headers={"X-Forwarded-For": "192.0.2.86"}
-    )
+    response = backend.get("/whereisluke", headers={"X-Forwarded-For": "192.0.2.86"})
     assert response.status_code == 404
     lookup.assert_not_called()
 

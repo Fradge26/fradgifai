@@ -1,7 +1,6 @@
 import shutil
 
 import pytest
-
 from generate_fixtures import generate
 
 

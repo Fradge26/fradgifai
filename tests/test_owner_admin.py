@@ -1,5 +1,4 @@
 import pytest
-
 from flask_app import main, paths
 from flask_app.owner_admin import AUDIT_LOG, COOKIE_NAME, SESSION_SECONDS
 
@@ -21,7 +20,13 @@ def test_owner_rebuild(admin_client, tmp_path, caplog):
     assert entry.status_code == 200
     cookie = entry.headers["Set-Cookie"]
     assert cookie.startswith(f"{COOKIE_NAME}=")
-    for flag in ("Secure", "HttpOnly", "SameSite=Strict", "Path=/admin/", "Max-Age=900"):
+    for flag in (
+        "Secure",
+        "HttpOnly",
+        "SameSite=Strict",
+        "Path=/admin/",
+        "Max-Age=900",
+    ):
         assert flag in cookie
     assert "Domain=" not in cookie
     assert "no-store" in entry.headers["Cache-Control"]

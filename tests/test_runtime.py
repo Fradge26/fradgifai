@@ -12,7 +12,6 @@ from urllib.parse import urlencode
 from urllib.request import urlopen
 
 import pytest
-
 from flask_app.paths import APP_ROOT
 from generate_fixtures import FOLDER_ALBUM
 
@@ -153,7 +152,9 @@ with app.test_client() as client:
 
 def test_autoindex_uses_compact_html_table():
     fragment = APP_ROOT / "apache/fradgifai-dev-media.conf"
-    directives = dict(line.split(maxsplit=1) for line in fragment.read_text().splitlines())
+    directives = dict(
+        line.split(maxsplit=1) for line in fragment.read_text().splitlines()
+    )
     options = directives["IndexOptions"].split()
 
     assert "+Charset=UTF-8" in options
@@ -220,9 +221,7 @@ def test_shared_player_styles_leave_body_in_normal_flow():
     css = (APP_ROOT / "static/css/play.css").read_text()
     body_rule = re.search(r"(?m)^body\s*\{([^}]+)\}", css)
     assert body_rule is not None
-    assert not re.search(
-        r"\b(?:display|justify-content|align-items)\s*:", body_rule[1]
-    )
+    assert not re.search(r"\b(?:display|justify-content|align-items)\s*:", body_rule[1])
 
 
 def test_dev_apache_allows_movi_player_under_its_page_policy():
@@ -384,7 +383,10 @@ def test_two_sessions_keep_state_and_public_urls_separate(tmp_path, generated_li
             (movie / "fixture.mp4").touch()
             assert album_name.encode() not in fetch(first_url, "/")
             assert json.loads(fetch(first_url, "/latest-media/music")) == [
-                {"text": album_name, "href": "/music/play/?path=Test%20album%20%26%20caf%C3%A9"}
+                {
+                    "text": album_name,
+                    "href": "/music/play/?path=Test%20album%20%26%20caf%C3%A9",
+                }
             ]
             assert json.loads(fetch(first_url, "/latest-media/movies")) == [
                 {"text": "Test movie", "href": "/media/movies/Test%20movie/"}
