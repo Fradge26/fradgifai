@@ -24,7 +24,10 @@ def viewer_target(media_dir, extensions, directories=None):
         parts[:2] != ["", "media"]
         or not relative
         or any(part in {"", ".", ".."} for part in relative)
-        or (directories is not None and (len(relative) < 2 or relative[0] not in directories))
+        or (
+            directories is not None
+            and (len(relative) < 2 or relative[0] not in directories)
+        )
         or "\\" in media_path
         or any(ord(char) < 32 or ord(char) == 127 for char in media_path)
         or Path(relative[-1]).suffix.lower() not in extensions

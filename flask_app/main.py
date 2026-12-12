@@ -13,8 +13,8 @@ from .paths import (
     DEFAULT_ALBUMS_JSON_PATH,
     STATIC_DIR,
     catalog_file,
-    unlinked_regular_file,
     symlink_free,
+    unlinked_regular_file,
 )
 from .pdf import pdf_bp
 from .search import search_bp
@@ -41,7 +41,7 @@ class FradgifApp(Flask):
                 snapshot = read_index()
             except FileNotFoundError:
                 pass
-            except (OSError, ValueError, RuntimeError):
+            except OSError, ValueError, RuntimeError:
                 abort(503)
             else:
                 response = jsonify(albums=snapshot["albums"])
@@ -72,9 +72,7 @@ class FradgifApp(Flask):
                 abort(404)
             if not unlinked_regular_file(directory / artwork):
                 abort(404)
-            response = send_from_directory(
-                directory, artwork, max_age=0
-            )
+            response = send_from_directory(directory, artwork, max_age=0)
             response.cache_control.private = True
             response.cache_control.no_store = True
             return response

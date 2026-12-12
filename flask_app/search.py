@@ -29,7 +29,7 @@ def search_context(*, check_empty_index=False):
     if words or check_empty_index:
         try:
             snapshot = read_index()
-        except (OSError, ValueError, RuntimeError):
+        except OSError, ValueError, RuntimeError:
             available = False
 
     if words and available:

@@ -3,7 +3,15 @@ import re
 import stat
 from urllib.parse import quote
 
-from flask import Blueprint, Response, abort, make_response, render_template, request, url_for
+from flask import (
+    Blueprint,
+    Response,
+    abort,
+    make_response,
+    render_template,
+    request,
+    url_for,
+)
 
 from .media_viewer import viewer_target
 from .paths import MEDIA_DIR, VIDEO_DIRECTORIES, VIDEO_PLAYER_EXTENSIONS
@@ -30,7 +38,9 @@ def subtitle_names(directory):
     try:
         with os.scandir(directory) as entries:
             for entry in entries:
-                if subtitle_basename(entry.name) and entry.is_file(follow_symlinks=False):
+                if subtitle_basename(entry.name) and entry.is_file(
+                    follow_symlinks=False
+                ):
                     names.append(entry.name)
     except OSError:
         # A folder may permit opening the video but disallow listing its contents.
@@ -49,13 +59,16 @@ def read_subtitle(video, name):
             os.close(directory)
             directory = child
 
-        video_mode = os.stat(video.name, dir_fd=directory, follow_symlinks=False).st_mode
+        video_mode = os.stat(
+            video.name, dir_fd=directory, follow_symlinks=False
+        ).st_mode
         if not stat.S_ISREG(video_mode):
             raise FileNotFoundError
 
         # Nonblocking open prevents a FIFO substituted for a regular file from hanging.
         with open(
-            name, encoding="utf-8-sig",
+            name,
+            encoding="utf-8-sig",
             opener=lambda path, mode: os.open(
                 path, mode | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory
             ),
@@ -77,7 +90,9 @@ def srt_to_vtt(source):
         if timing is None or len(lines) < 2 or "\x00" in block:
             raise ValueError("Invalid SRT cue")
         start, end = timing.groups()
-        if tuple(map(int, re.split("[:,]", start))) >= tuple(map(int, re.split("[:,]", end))):
+        if tuple(map(int, re.split("[:,]", start))) >= tuple(
+            map(int, re.split("[:,]", end))
+        ):
             raise ValueError("Invalid SRT cue interval")
         payload = "\n".join(lines[1:]).replace("-->", "--&gt;")
         cues.append(f"{start.replace(',', '.')} --> {end.replace(',', '.')}\n{payload}")
@@ -86,14 +101,21 @@ def srt_to_vtt(source):
 
 @video_bp.get("/player")
 def player():
-    video, media_path = viewer_target(MEDIA_DIR, VIDEO_PLAYER_EXTENSIONS, VIDEO_DIRECTORIES)
+    video, media_path = viewer_target(
+        MEDIA_DIR, VIDEO_PLAYER_EXTENSIONS, VIDEO_DIRECTORIES
+    )
     tracks = [
         (name, url_for("video.subtitle", file=media_path, track=name))
         for name in subtitle_names(video.parent)
     ]
-    response = make_response(render_template(
-        "video-player.html", filename=video.name, media_url=quote(media_path), tracks=tracks,
-    ))
+    response = make_response(
+        render_template(
+            "video-player.html",
+            filename=video.name,
+            media_url=quote(media_path),
+            tracks=tracks,
+        )
+    )
     response.headers["Referrer-Policy"] = "no-referrer"
     return response
 

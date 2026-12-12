@@ -7,7 +7,13 @@ from urllib.parse import quote_from_bytes
 
 from flask import after_this_request, jsonify, render_template, request
 
-from ..paths import MEDIA_DIR, MUSIC_DIR_REL, VIDEO_EXTENSIONS, unlinked_regular_file, symlink_free
+from ..paths import (
+    MEDIA_DIR,
+    MUSIC_DIR_REL,
+    VIDEO_EXTENSIONS,
+    symlink_free,
+    unlinked_regular_file,
+)
 from ..search import private_search_response, search_context
 from . import home_bp
 
@@ -81,8 +87,8 @@ def quote_apache(path: str) -> str:
     """
     # Step 1: Convert to the raw filesystem bytes representation
     # This ensures we get the same byte values Apache uses
-    path_bytes = os.fsencode(path.replace(os.sep, '/'))
-    path_quoted = quote_from_bytes(path_bytes, safe=b'/')
+    path_bytes = os.fsencode(path.replace(os.sep, "/"))
+    path_quoted = quote_from_bytes(path_bytes, safe=b"/")
 
     # Step 2: Percent-encode all non-ASCII bytes, leaving '/' safe
     return path_quoted
@@ -125,4 +131,6 @@ def matching_media_folders(directory, exts):
 
 
 def get_recent_folders(directory, exts, num_files=10):
-    return nlargest(num_files, matching_media_folders(directory, exts), key=os.path.getmtime)
+    return nlargest(
+        num_files, matching_media_folders(directory, exts), key=os.path.getmtime
+    )

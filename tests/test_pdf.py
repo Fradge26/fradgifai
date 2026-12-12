@@ -87,7 +87,10 @@ def test_pdf_viewer_rejects_invalid_paths(backend, path):
 
 def test_pdf_viewer_requires_one_file(backend):
     assert backend.get("/pdf/viewer").status_code == 400
-    assert backend.get("/pdf/viewer?file=/media/a.pdf&file=/media/b.pdf").status_code == 400
+    assert (
+        backend.get("/pdf/viewer?file=/media/a.pdf&file=/media/b.pdf").status_code
+        == 400
+    )
 
 
 def test_pdf_viewer_rejects_missing_files_directories_and_symlinks(backend, tmp_path):
@@ -102,5 +105,7 @@ def test_pdf_viewer_rejects_missing_files_directories_and_symlinks(backend, tmp_
     (sheets / "alias").symlink_to(outside, target_is_directory=True)
 
     for path in ("missing.pdf", "directory.pdf", "alias.pdf", "alias/score.pdf"):
-        response = backend.get("/pdf/viewer", query_string={"file": f"/media/sheets/{path}"})
+        response = backend.get(
+            "/pdf/viewer", query_string={"file": f"/media/sheets/{path}"}
+        )
         assert response.status_code == 404

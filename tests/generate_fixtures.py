@@ -24,10 +24,27 @@ def encode_track(path, frequency, album, artist, *, album_artist=None, duration=
         metadata["album_artist"] = album_artist
 
     command = [
-        "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-f", "lavfi",
-        "-i", f"sine=frequency={frequency}:sample_rate=44100:duration={duration}",
-        "-c:a", "libmp3lame", "-b:a", "64k", "-threads", "1",
-        "-fflags", "+bitexact", "-flags:a", "+bitexact", "-id3v2_version", "3",
+        "ffmpeg",
+        "-nostdin",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-f",
+        "lavfi",
+        "-i",
+        f"sine=frequency={frequency}:sample_rate=44100:duration={duration}",
+        "-c:a",
+        "libmp3lame",
+        "-b:a",
+        "64k",
+        "-threads",
+        "1",
+        "-fflags",
+        "+bitexact",
+        "-flags:a",
+        "+bitexact",
+        "-id3v2_version",
+        "3",
     ]
     for key, value in metadata.items():
         command.extend(("-metadata", f"{key}={value}"))
@@ -47,8 +64,12 @@ def generate(root, *, folder_track_duration=0.3):
     folder.mkdir(parents=True)
     for index, filename in enumerate(FOLDER_TRACKS):
         encode_track(
-            folder / filename, 440 + 110 * index, FOLDER_ALBUM, "session singer",
-            album_artist="fixture ensemble", duration=folder_track_duration,
+            folder / filename,
+            440 + 110 * index,
+            FOLDER_ALBUM,
+            "session singer",
+            album_artist="fixture ensemble",
+            duration=folder_track_duration,
         )
     Image.new("RGB", (12, 8), "red").save(folder / "Cover.JPG")
     (folder / "notes.txt").write_text("Synthetic session notes\n", encoding="ascii")
@@ -61,10 +82,17 @@ def generate(root, *, folder_track_duration=0.3):
         cover = Path(scratch) / "embedded.jpg"
         Image.new("RGB", (16, 10), "blue").save(cover)
         tags = ID3(track)
-        tags.add(APIC(mime="image/jpeg", type=3, desc="Fixture cover", data=cover.read_bytes()))
+        tags.add(
+            APIC(
+                mime="image/jpeg", type=3, desc="Fixture cover", data=cover.read_bytes()
+            )
+        )
         tags.save(track)
 
-    for name, filename in [(UPPERCASE_ALBUM, "01 TONE.MP3"), (FALLBACK_ALBUM, "01 Tone.mp3")]:
+    for name, filename in [
+        (UPPERCASE_ALBUM, "01 TONE.MP3"),
+        (FALLBACK_ALBUM, "01 Tone.mp3"),
+    ]:
         album = music / name
         album.mkdir()
         encode_track(album / filename, 330, name, "fixture soloist")
@@ -77,9 +105,19 @@ def generate(root, *, folder_track_duration=0.3):
     movies.mkdir(parents=True)
     subprocess.run(
         [
-            "ffmpeg", "-nostdin", "-loglevel", "error", "-f", "lavfi",
-            "-i", "testsrc2=size=96x64:rate=12:duration=12", "-c:v", "libvpx",
-            "-threads", "1", str(movies / "Subtitle sample.webm"),
+            "ffmpeg",
+            "-nostdin",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc2=size=96x64:rate=12:duration=12",
+            "-c:v",
+            "libvpx",
+            "-threads",
+            "1",
+            str(movies / "Subtitle sample.webm"),
         ],
         check=True,
         timeout=30,
@@ -90,7 +128,8 @@ def generate(root, *, folder_track_duration=0.3):
         encoding="utf-8-sig",
     )
     (movies / "Different.srt").write_text(
-        "1\n00:00:06,000 --> 00:00:10,000\nAlternate track\n", encoding="utf-8",
+        "1\n00:00:06,000 --> 00:00:10,000\nAlternate track\n",
+        encoding="utf-8",
     )
 
     # The homepage ranks folders by mtime. Give every album a fixed, distinct time.

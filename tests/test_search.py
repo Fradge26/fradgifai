@@ -59,7 +59,9 @@ def test_search_rebuild_skips_filename_with_invalid_utf8(backend, tmp_path):
 
 
 @pytest.mark.parametrize("url", ["/search", "/"])
-def test_global_search_links_use_the_existing_viewers(backend, tmp_path, monkeypatch, url):
+def test_global_search_links_use_the_existing_viewers(
+    backend, tmp_path, monkeypatch, url
+):
     album_track(
         tmp_path,
         "music/complete/Café & set/02 Lower.mp3",
@@ -156,13 +158,17 @@ def test_group_preview_and_filtered_pagination(backend, tmp_path, url):
 def test_homepage_search_starts_above_libraries_without_reading_the_index(
     backend, monkeypatch
 ):
-    read_index = Mock(side_effect=AssertionError("A blank query must not read the index"))
+    read_index = Mock(
+        side_effect=AssertionError("A blank query must not read the index")
+    )
     monkeypatch.setattr("flask_app.search.read_index", read_index)
     for url in ("/", "/?q=+++"):
         response = backend.get(url)
         assert response.status_code == 200
         page = response.get_data(as_text=True)
-        assert page.index('id="global-search-heading"') < page.index("<summary>Media Libraries")
+        assert page.index('id="global-search-heading"') < page.index(
+            "<summary>Media Libraries"
+        )
         assert 'method="get" action="/"' in page
         assert 'aria-label="Media type"' not in page
         assert "Clear search" not in page
