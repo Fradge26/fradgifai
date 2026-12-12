@@ -1,51 +1,51 @@
 $(document).ready(function () {
-    // Function to fetch artist and album data
-    function fetchAlbumData() {
-        $.getJSON('/static/json/albums.json', function(data) {
-            const tableData = [];
+    const albums = $('#albums');
+    const renderText = $.fn.dataTable.render.text();
 
-            // Loop through artists and albums
-            data.albums.forEach(album => {
-                tableData.push([
-                    album.artist,
-                    album.album,
-                    album.year,
-                    album.path,
-                    `<button class="play-button" data-path="${album.path}" aria-label="Play Album">
-                        <img src="/static/icons/play_circle_37dp_007BFF_FILL0_wght700_GRAD0_opsz40.svg" alt="Play" width="24" height="24">
-                    </button>`
-                ]);
-        
-            });
+    // Keep DataTables from detecting literal angle brackets as HTML.
+    renderText.type = renderText.display;
 
-            // Populate the DataTable
-            $('#albums').DataTable({
-                data: tableData,
-                order: [[0, "asc"], [2, "dsc"]],
-                columns: [
-                    { title: "Artist" },
-                    { title: "Album" },
-                    { title: "Year" },
-                    { title: "Path", visible: false},
-                    { title: "" }
-                ]
-            });
-            
-        }).fail(function() {
-            console.error('Error fetching album data.');
-        });
-    }
-
-    // Fetch the album data on document ready
-    fetchAlbumData();
-
-    // Handle play button click
-    $(document).on('click', '.play-button', function() {
-        const folderPath = $(this).data('path');
-        console.log(folderPath)
-        // Call your function to play the album here
-        const encodedPath = encodeURIComponent(folderPath);
-        console.log(encodedPath)
+    albums.on('click', '.play-button', function () {
+        const encodedPath = encodeURIComponent(this.dataset.path);
         window.location.href = `/music/play/?path=${encodedPath}`;
+    });
+
+    $.getJSON('/static/json/albums.json', function (data) {
+        albums.DataTable({
+            data: data.albums,
+            order: [[0, 'asc'], [2, 'desc']],
+            columns: [
+                { data: 'artist', render: renderText },
+                { data: 'album', render: renderText },
+                { data: 'year', render: renderText },
+                { data: 'path', render: renderText, visible: false },
+                {
+                    data: 'path',
+                    orderable: false,
+                    searchable: false,
+                    render: function (path, type) {
+                        if (type !== 'display') {
+                            return '';
+                        }
+
+                        const button = document.createElement('button');
+                        button.type = 'button';
+                        button.className = 'play-button';
+                        button.dataset.path = path;
+                        button.setAttribute('aria-label', 'Play Album');
+
+                        const icon = document.createElement('img');
+                        icon.src = '/static/icons/play_circle_37dp_007BFF_FILL0_wght700_GRAD0_opsz40.svg';
+                        icon.alt = 'Play';
+                        icon.width = 24;
+                        icon.height = 24;
+                        button.append(icon);
+                        return button;
+                    }
+                }
+            ]
+        });
+    }).fail(function () {
+        console.error('Error fetching album data.');
     });
 });

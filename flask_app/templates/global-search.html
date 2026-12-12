@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en" class="theme-dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Search | Fradgify</title>
+    {% include "favicon.html" %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/homepage.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/global-search.css') }}">
+    <script src="{{ url_for('static', filename='js/add-navbar.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/custom-navbar.js') }}" defer></script>
+</head>
+<body>
+    <main class="content home-content global-search">
+        <h1>Search</h1>
+        {% include "global-search-component.html" %}
+    </main>
+</body>
+</html>

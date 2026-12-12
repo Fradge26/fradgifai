@@ -1,0 +1,55 @@
+.global-search-form label {
+    display: block;
+    margin-bottom: 0.25rem;
+}
+
+.global-search-input,
+.global-search-filters {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.global-search-input .input {
+    min-width: 0;
+}
+
+.global-search-filters {
+    flex-wrap: wrap;
+}
+
+.global-search-filters a {
+    padding: 0.25rem 0.5rem;
+}
+
+.global-search-filters [aria-current] {
+    border-block-end: 2px solid currentColor;
+    font-weight: 700;
+}
+
+.global-search :is(a, button, input):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
+
+.global-search section {
+    margin-bottom: 1rem;
+}
+
+.global-search .global-search-results {
+    list-style: none;
+    margin: 0 0 0.5rem;
+}
+
+.global-search-results li {
+    display: flex;
+    flex-direction: column;
+    padding: 0.25rem 0;
+    border-block-end: 1px solid var(--bulma-border-weak);
+    overflow-wrap: anywhere;
+}
+
+.global-search-results li span {
+    color: var(--bulma-text-weak);
+}

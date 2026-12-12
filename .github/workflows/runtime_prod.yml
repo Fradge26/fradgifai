@@ -1,0 +1,64 @@
+name: Production Runtime checks
+
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Prepare locked Ubuntu runtime
+        shell: bash
+        run: |
+          test "$GITHUB_REF" = refs/heads/master
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          context=$(mktemp -d "$RUNNER_TEMP/runtime.XXXXXXXX")
+          cp .python-version pyproject.toml uv.lock "$context/"
+          docker build --tag "fradgifai-ci:$GITHUB_SHA" --file - "$context" <<'DOCKERFILE'
+          FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+          RUN apt-get update \
+              && apt-get install -y --no-install-recommends ca-certificates curl zlib1g ffmpeg=7:8.0.1-3ubuntu2 \
+              && rm -rf /var/lib/apt/lists/*
+          RUN curl -fsSL https://astral.sh/uv/0.13.13/install.sh --output /tmp/install-uv.sh \
+              && UV_UNMANAGED_INSTALL=/usr/local/bin sh /tmp/install-uv.sh \
+              && rm /tmp/install-uv.sh
+          ENV UV_PYTHON_INSTALL_DIR=/opt/python UV_PROJECT_ENVIRONMENT=/opt/venv
+          WORKDIR /locked
+          COPY .python-version pyproject.toml uv.lock ./
+          RUN uv python install "$(cat .python-version)" \
+              && uv sync --locked --no-install-project
+          DOCKERFILE
+      - name: Verify the exact master commit and browser playback
+        shell: bash
+        run: |
+          docker run --rm --network none --cap-drop ALL \
+            --security-opt no-new-privileges --user 65534:65534 \
+            --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/source,readonly" \
+            --workdir /source --env HOME=/tmp --env PYTHONDONTWRITEBYTECODE=1 \
+            "fradgifai-ci:$GITHUB_SHA" bash -euo pipefail -c '
+              uv --offline lock --check
+              /opt/venv/bin/ruff check --no-cache
+              /opt/venv/bin/ruff format --check --no-cache
+              /opt/venv/bin/python -P -m pytest -o addopts= -p no:cacheprovider
+            '
+          bash tests/browser/run-ci.sh
+      - name: Check locked production dependency advisories
+        shell: bash
+        run: |
+          docker run --rm --cap-drop ALL --security-opt no-new-privileges \
+            --user 65534:65534 --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/source,readonly" \
+            --workdir /source --env HOME=/tmp --env UV_CACHE_DIR=/tmp/uv-cache \
+            "fradgifai-ci:$GITHUB_SHA" bash -euo pipefail -c '
+              uv export --locked --no-default-groups --no-emit-project --output-file /tmp/requirements.txt >/dev/null
+              uv tool run --python /opt/venv/bin/python --from pip-audit==2.10.0 pip-audit \
+                --require-hashes --disable-pip --strict -r /tmp/requirements.txt
+            '

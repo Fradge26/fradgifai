@@ -1,0 +1,109 @@
+name: Runtime checks
+
+on:
+  pull_request:
+    branches: [develop]
+  push:
+    branches:
+      - develop
+      - 'automation/issue-*'
+      - 'feature/browser-tests-ci'
+      - 'feature/local-dev-*'
+      - 'owner/11-ct222-runtime-evidence'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Prepare locked runtime
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          context=$(mktemp -d "$RUNNER_TEMP/runtime.XXXXXXXX")
+          cp .python-version pyproject.toml uv.lock "$context/"
+          docker build --tag "fradgifai-ci:$GITHUB_SHA" --file - "$context" <<'DOCKERFILE'
+          FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+          RUN apt-get update \
+              && apt-get install -y --no-install-recommends ca-certificates curl zlib1g ffmpeg=7:8.0.1-3ubuntu2 \
+              && rm -rf /var/lib/apt/lists/*
+          RUN curl -fsSL https://astral.sh/uv/0.13.13/install.sh --output /tmp/install-uv.sh \
+              && UV_UNMANAGED_INSTALL=/usr/local/bin sh /tmp/install-uv.sh \
+              && rm /tmp/install-uv.sh
+          ENV UV_PYTHON_INSTALL_DIR=/opt/python UV_PROJECT_ENVIRONMENT=/opt/venv
+          WORKDIR /locked
+          COPY .python-version pyproject.toml uv.lock ./
+          RUN uv python install "$(cat .python-version)" \
+              && uv sync --locked --no-install-project
+          DOCKERFILE
+      - name: Test the candidate twice with external networking disabled
+        shell: bash
+        run: |
+          for pass in 1 2; do
+            echo "Test pass $pass on $GITHUB_SHA"
+            docker run --rm --network none --cap-drop ALL \
+              --security-opt no-new-privileges --user 65534:65534 \
+              --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/source,readonly" \
+              --workdir /source --env HOME=/tmp --env PYTHONDONTWRITEBYTECODE=1 \
+              --env COVERAGE_FILE=/tmp/coverage.data \
+              "fradgifai-ci:$GITHUB_SHA" bash -euo pipefail -c '
+                ffmpeg -version | sed -n "1p"
+                uv --offline lock --check
+                /opt/venv/bin/ruff check --no-cache
+                /opt/venv/bin/ruff format --check --no-cache
+                python=/opt/venv/bin/python
+                if "$python" -P -c "import coverage" 2>/dev/null; then
+                  "$python" -P -m coverage run --branch --source=flask_app -m pytest -o addopts= -p no:cacheprovider
+                  "$python" -P -m coverage report
+                else
+                  "$python" -m pytest -o addopts= -p no:cacheprovider
+                fi
+              '
+          done
+      - name: Run browser playback acceptance tests
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          bash tests/browser/run-ci.sh
+      - name: Build and verify repeatable release archives
+        if: >-
+          (github.event_name == 'push' && github.ref == 'refs/heads/develop') ||
+          (github.event_name == 'pull_request' &&
+           github.event.pull_request.head.repo.full_name == github.repository)
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          scratch=$(mktemp -d "$RUNNER_TEMP/release.XXXXXXXX")
+          git ls-tree -r --name-only -z HEAD -- flask_app static .python-version pyproject.toml uv.lock apache/fradgifai.wsgi > "$scratch/tracked"
+          for pass in 1 2; do
+            mkdir "$scratch/pass-$pass"
+            cp "$scratch/tracked" "$scratch/pass-$pass/tracked"
+            docker run --rm --cap-drop ALL --security-opt no-new-privileges \
+              --user "$(id -u):$(id -g)" \
+              --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/source,readonly" \
+              --mount "type=bind,src=$scratch/pass-$pass,dst=/build" \
+              --workdir /source --env HOME=/tmp --env UV_CACHE_DIR=/tmp/uv-cache \
+              --env GITHUB_SHA --env GITHUB_RUN_ID --env GITHUB_RUN_ATTEMPT \
+              "fradgifai-ci:$GITHUB_SHA" bash scripts/build-release-ci.sh
+          done
+          name="fradgifai-$GITHUB_SHA.tar.gz"
+          cmp "$scratch/pass-1/release/$name" "$scratch/pass-2/release/$name"
+          mkdir "$RUNNER_TEMP/fradgifai-release"
+          cp "$scratch/pass-1/release/"* "$RUNNER_TEMP/fradgifai-release/"
+          printf 'Bundle SHA-256 for `%s`\n\n`%s`\n' "$GITHUB_SHA" \
+            "$(sha256sum "$RUNNER_TEMP/fradgifai-release/$name" | cut -d ' ' -f 1)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload qualification bundle
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: fradgifai-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/fradgifai-release/
+          if-no-files-found: error
+          compression-level: 0

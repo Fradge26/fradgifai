@@ -1,0 +1,80 @@
+.pdf-page {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+}
+
+.pdf-page > .navbar {
+    flex: none;
+    z-index: 1000;
+}
+
+.pdf-viewer {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    padding: 0 var(--page-gutter) var(--page-gutter);
+}
+
+.pdf-toolbar {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0.25rem 0;
+    border: 0;
+}
+
+.pdf-toolbar button,
+.pdf-toolbar input,
+.pdf-download {
+    min-height: 2rem;
+    padding: 0.125rem 0.375rem;
+    color: inherit;
+    background: var(--bulma-scheme-main, #222);
+    border: 1px solid var(--bulma-border, currentColor);
+    border-radius: 0.25rem;
+}
+
+.pdf-toolbar button {
+    min-width: 2rem;
+}
+
+.pdf-download {
+    display: inline-flex;
+    align-items: center;
+}
+
+.pdf-download:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
+
+.pdf-toolbar :disabled {
+    opacity: 0.6;
+}
+
+#pdf-page-number {
+    width: 4rem;
+}
+
+#pdf-status:not(:empty) {
+    padding-block: 0.25rem;
+}
+
+.pdf-viewport {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+}
+
+.pdf-scroll {
+    position: absolute;
+    inset: 0;
+    overflow: auto;
+}
