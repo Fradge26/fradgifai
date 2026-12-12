@@ -1,6 +1,8 @@
 name: Runtime checks
 
 on:
+  pull_request:
+    branches: [develop]
   push:
     branches:
       - develop
@@ -53,6 +55,9 @@ jobs:
               --env COVERAGE_FILE=/tmp/coverage.data \
               "fradgifai-ci:$GITHUB_SHA" bash -euo pipefail -c '
                 ffmpeg -version | sed -n "1p"
+                uv --offline lock --check
+                /opt/venv/bin/ruff check --no-cache
+                /opt/venv/bin/ruff format --check --no-cache
                 python=/opt/venv/bin/python
                 if "$python" -P -c "import coverage" 2>/dev/null; then
                   "$python" -P -m coverage run --branch --source=flask_app -m pytest -o addopts= -p no:cacheprovider
@@ -66,17 +71,39 @@ jobs:
         shell: bash
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          harness=tests/browser/run-ci.sh
-          if [[ ! -f "$harness" ]]; then
-            case "$GITHUB_REF_NAME" in
-              automation/issue-5|automation/issue-5-retry-*)
-                echo "::error::Issue #5 requires the browser acceptance harness"
-                exit 1
-                ;;
-              *)
-                echo "Browser harness is absent on this revision"
-                exit 0
-                ;;
-            esac
-          fi
-          bash "$harness"
+          bash tests/browser/run-ci.sh
+      - name: Build and verify repeatable release archives
+        if: >-
+          (github.event_name == 'push' && github.ref == 'refs/heads/develop') ||
+          (github.event_name == 'pull_request' &&
+           github.event.pull_request.head.repo.full_name == github.repository)
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          scratch=$(mktemp -d "$RUNNER_TEMP/release.XXXXXXXX")
+          git ls-tree -r --name-only -z HEAD -- flask_app static .python-version pyproject.toml uv.lock apache/fradgifai.wsgi > "$scratch/tracked"
+          for pass in 1 2; do
+            mkdir "$scratch/pass-$pass"
+            cp "$scratch/tracked" "$scratch/pass-$pass/tracked"
+            docker run --rm --cap-drop ALL --security-opt no-new-privileges \
+              --user "$(id -u):$(id -g)" \
+              --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/source,readonly" \
+              --mount "type=bind,src=$scratch/pass-$pass,dst=/build" \
+              --workdir /source --env HOME=/tmp --env UV_CACHE_DIR=/tmp/uv-cache \
+              --env GITHUB_SHA --env GITHUB_RUN_ID --env GITHUB_RUN_ATTEMPT \
+              "fradgifai-ci:$GITHUB_SHA" bash scripts/build-release-ci.sh
+          done
+          name="fradgifai-$GITHUB_SHA.tar.gz"
+          cmp "$scratch/pass-1/release/$name" "$scratch/pass-2/release/$name"
+          mkdir "$RUNNER_TEMP/fradgifai-release"
+          cp "$scratch/pass-1/release/"* "$RUNNER_TEMP/fradgifai-release/"
+          printf 'Bundle SHA-256 for `%s`\n\n`%s`\n' "$GITHUB_SHA" \
+            "$(sha256sum "$RUNNER_TEMP/fradgifai-release/$name" | cut -d ' ' -f 1)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload qualification bundle
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: fradgifai-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/fradgifai-release/
+          if-no-files-found: error
+          compression-level: 0

@@ -3,38 +3,47 @@ import io
 import logging
 import os
 from pathlib import Path
-from uuid import uuid4
-from PIL import Image
 from urllib.parse import quote
-from flask import abort, jsonify, redirect, send_from_directory, request, render_template, url_for
+from uuid import uuid4
+
+from flask import (
+    abort,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    send_from_directory,
+    url_for,
+)
 from mutagen import File, MutagenError
 from mutagen.id3 import APIC
+from PIL import Image
 
-from . import music_bp
 from ..paths import (
     ALBUM_ART_DIR,
     ALBUM_ART_DIR_URL,
     MUSIC_DIR,
     MUSIC_DIR_REL,
-    unlinked_regular_file,
     symlink_free,
+    unlinked_regular_file,
 )
+from . import music_bp
 
 
-@music_bp.route('/favicon.ico')
+@music_bp.route("/favicon.ico")
 def favicon():
-    return send_from_directory('static/icons', 'favicon.ico', type='image/svg+xml')
+    return send_from_directory("static/icons", "favicon.ico", type="image/svg+xml")
 
 
-@music_bp.route('/search')
+@music_bp.route("/search")
 def browse():
-    return render_template('search.html')
+    return render_template("search.html")
 
 
-@music_bp.route('/play/')
+@music_bp.route("/play/")
 def play():
-    path = request.args.get('path', '')
-    return render_template('play.html', directory_url=music_directory_url(path))
+    path = request.args.get("path", "")
+    return render_template("play.html", directory_url=music_directory_url(path))
 
 
 def music_directory_url(path):
@@ -50,9 +59,9 @@ def music_directory_url(path):
     return root_url + quote(path) + "/"
 
 
-@music_bp.get('/open/')
+@music_bp.get("/open/")
 def open_directory():
-    paths = request.args.getlist('path')
+    paths = request.args.getlist("path")
     if len(paths) != 1 or (directory_url := music_directory_url(paths[0])) is None:
         abort(400)
 
@@ -60,42 +69,42 @@ def open_directory():
     try:
         album_path = resolve_music_subpath(path)
         tracks, _ = discover_tracks(album_path, list_music_files(album_path))
-    except (OSError, ValueError, MutagenError):
+    except OSError, ValueError, MutagenError:
         return redirect(directory_url)
 
     if tracks:
-        return redirect(url_for('.play', path=path))
+        return redirect(url_for(".play", path=path))
     return redirect(directory_url)
 
 
-@music_bp.route('/album/', methods=['GET'])
+@music_bp.route("/album/", methods=["GET"])
 def get_album():
-    folder_path = request.args.get('path', default='', type=str)
+    folder_path = request.args.get("path", default="", type=str)
     try:
         album_path = resolve_music_subpath(folder_path)
     except ValueError as e:
-        return jsonify({'error': str(e)}), 400
+        return jsonify({"error": str(e)}), 400
 
     try:
         try:
             track_candidates = list_music_files(album_path)
-        except (FileNotFoundError, NotADirectoryError):
-            return jsonify({'error': 'Album not found'}), 404
+        except FileNotFoundError, NotADirectoryError:
+            return jsonify({"error": "Album not found"}), 404
         track_durations, audio_file = discover_tracks(album_path, track_candidates)
         if not track_durations:
-            return jsonify({'error': 'No playable tracks found'}), 404
+            return jsonify({"error": "No playable tracks found"}), 404
         album_art = get_album_art_path(album_path, audio_file)
         artist, album, year = get_audio_file_info(audio_file)
         album_info = {"artist": artist, "album": album}
         out_dict = {
-            'musicFiles': sorted(track_durations),
-            'trackDurations': track_durations,
-            'albumArt': album_art,
-            "albumInfo": album_info
+            "musicFiles": sorted(track_durations),
+            "trackDurations": track_durations,
+            "albumArt": album_art,
+            "albumInfo": album_info,
         }
         return jsonify(out_dict)
 
-    except (OSError, ValueError, MutagenError, IndexError, Image.DecompressionBombError):
+    except OSError, ValueError, MutagenError, IndexError, Image.DecompressionBombError:
         logging.getLogger(__name__).warning("Album details unavailable")
         return jsonify(error="Could not load album details"), 500
 
@@ -111,7 +120,7 @@ def discover_tracks(album_path, track_candidates):
         lowercase_extension = filename.endswith(".mp3")
         try:
             audio = File(str(track_path))
-        except (OSError, MutagenError):
+        except OSError, MutagenError:
             if lowercase_extension:
                 raise
             continue
@@ -144,13 +153,16 @@ def get_album_list():
 
 def list_music_files(folder):
     filenames = os.listdir(folder.encode("utf-8"))
-    out_files = [f.decode('utf-8').encode('utf-8', "surrogatepass").decode('utf-8') for f in filenames]
+    out_files = [
+        f.decode("utf-8").encode("utf-8", "surrogatepass").decode("utf-8")
+        for f in filenames
+    ]
     out_files = [f for f in out_files if f.lower().endswith(".mp3")]
     return out_files
 
 
 def get_album_art_path(album_path, audio):
-    hash_object = hashlib.sha256(album_path.encode('utf-8'))
+    hash_object = hashlib.sha256(album_path.encode("utf-8"))
     short_hash = hash_object.hexdigest()[:12]
     album_art_filename = short_hash + ".jpg"
     cached = ALBUM_ART_DIR / album_art_filename
@@ -192,33 +204,33 @@ def publish_artwork(path, image):
 def get_audio_file_info(audio):
     if audio is not None:
         # Extract artist and album, handle various file types by inspecting the tag names
-        if 'TPE2' in audio:  # For MP3 ID3 tags
-            artist = audio['TPE2'][0]
-        elif 'TPE1' in audio:  # For MP3 ID3 tags
-            artist = audio['TPE1'][0]
-        elif 'artist' in audio:
-            artist = audio['artist'][0]
+        if "TPE2" in audio:  # For MP3 ID3 tags
+            artist = audio["TPE2"][0]
+        elif "TPE1" in audio:  # For MP3 ID3 tags
+            artist = audio["TPE1"][0]
+        elif "artist" in audio:
+            artist = audio["artist"][0]
         else:
-            artist = 'Unknown Artist'
+            artist = "Unknown Artist"
 
-        if 'TALB' in audio:  # For MP3 ID3 tags
-            album = audio['TALB'][0]
-        elif 'album' in audio:
-            album = audio['album'][0]
+        if "TALB" in audio:  # For MP3 ID3 tags
+            album = audio["TALB"][0]
+        elif "album" in audio:
+            album = audio["album"][0]
         else:
-            album = 'Unknown Album'
+            album = "Unknown Album"
         if "TDRC" in audio:
             year = audio.get("TDRC")[0].year
         elif "year" in audio:
-            year = audio.get('year')[0]
+            year = audio.get("year")[0]
         elif "date" in audio:
-            year = audio.get('date')[0]
+            year = audio.get("date")[0]
         else:
-            year = ''
+            year = ""
 
     else:
-        artist = 'Unknown Artist'
-        album = 'Unknown Album'
+        artist = "Unknown Artist"
+        album = "Unknown Album"
         year = ""
     return upper_first_word(artist), upper_first_word(album), year
 

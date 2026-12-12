@@ -15,24 +15,42 @@ from werkzeug.serving import make_server
         ("tv", "MKV", "Caf%C3%A9%20%3Cclip%3E%20%23%2B%25.MKV"),
     ],
 )
-def test_video_page_and_ranged_media(backend, tmp_path, directory, extension, filename_url):
+def test_video_page_and_ranged_media(
+    backend, tmp_path, directory, extension, filename_url
+):
     media = tmp_path / "media"
     filename = f"Café <clip> #+%.{extension}"
     clip = media / directory / "Season 1" / filename
     clip.parent.mkdir(parents=True)
     subprocess.run(
         [
-            "ffmpeg", "-nostdin", "-loglevel", "error", "-f", "lavfi",
-            "-i", "testsrc2=size=64x48:rate=12:duration=2", "-f", "lavfi",
-            "-i", "sine=frequency=440:duration=2", "-c:v", "libx264", "-threads", "1",
-            "-c:a", "aac", str(clip),
+            "ffmpeg",
+            "-nostdin",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc2=size=64x48:rate=12:duration=2",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=440:duration=2",
+            "-c:v",
+            "libx264",
+            "-threads",
+            "1",
+            "-c:a",
+            "aac",
+            str(clip),
         ],
         check=True,
         timeout=30,
     )
 
     response = backend.get(
-        "/video/player", query_string={"file": f"/media/{directory}/Season 1/{filename}"}
+        "/video/player",
+        query_string={"file": f"/media/{directory}/Season 1/{filename}"},
     )
     assert response.status_code == 200
     assert response.headers["Referrer-Policy"] == "no-referrer"
@@ -43,7 +61,9 @@ def test_video_page_and_ranged_media(backend, tmp_path, directory, extension, fi
     assert backend.get("/static/js/video-player.js").status_code == 200
     assert "/static/css/video-player.css" in page
     assert backend.get("/static/css/video-player.css").status_code == 200
-    selector = re.search(r'<select id="video-player-select">(.*?)</select>', page, re.DOTALL)[1]
+    selector = re.search(
+        r'<select id="video-player-select">(.*?)</select>', page, re.DOTALL
+    )[1]
     assert '<option value="movi" selected>Movi Player</option>' in selector
     assert '<option value="native">Browser player</option>' in selector
     header = re.search(r"<header>(.*?)</header>", page, re.DOTALL)
@@ -66,14 +86,33 @@ def test_video_page_and_ranged_media(backend, tmp_path, directory, extension, fi
         thread.start()
         try:
             url = f"http://127.0.0.1:{server.server_port}{source}"
-            with urlopen(Request(url, headers={"Range": "bytes=0-15"}), timeout=5) as result:
+            with urlopen(
+                Request(url, headers={"Range": "bytes=0-15"}), timeout=5
+            ) as result:
                 assert result.status == 206
-                assert result.headers["Content-Range"] == f"bytes 0-15/{clip.stat().st_size}"
+                assert (
+                    result.headers["Content-Range"]
+                    == f"bytes 0-15/{clip.stat().st_size}"
+                )
                 assert result.read() == clip.read_bytes()[:16]
             subprocess.run(
                 [
-                    "ffmpeg", "-nostdin", "-loglevel", "error", "-xerror", "-ss", "1",
-                    "-i", url, "-map", "0:v:0", "-map", "0:a:0", "-f", "null", "-",
+                    "ffmpeg",
+                    "-nostdin",
+                    "-loglevel",
+                    "error",
+                    "-xerror",
+                    "-ss",
+                    "1",
+                    "-i",
+                    url,
+                    "-map",
+                    "0:v:0",
+                    "-map",
+                    "0:a:0",
+                    "-f",
+                    "null",
+                    "-",
                 ],
                 check=True,
                 timeout=15,
@@ -128,7 +167,9 @@ def test_video_rejects_missing_files_directories_and_symlinks(backend, tmp_path)
         "/media/movies/alias/clip.mp4",
         "/media/tv/clip.mp4",
     ):
-        assert backend.get("/video/player", query_string={"file": path}).status_code == 404
+        assert (
+            backend.get("/video/player", query_string={"file": path}).status_code == 404
+        )
 
 
 def test_sibling_subtitle_discovery_and_conversion(backend, tmp_path):
@@ -141,7 +182,8 @@ def test_sibling_subtitle_discovery_and_conversion(backend, tmp_path):
         "2\r\n00:01:00,000 --> 00:01:02,000\r\nLater\r\n".encode("utf-8-sig")
     )
     (folder / "Different.srt").write_text(
-        "1\n00:00:00,000 --> 00:00:01,000\nAlternate\n", encoding="utf-8",
+        "1\n00:00:00,000 --> 00:00:01,000\nAlternate\n",
+        encoding="utf-8",
     )
     (folder / "Directory.srt").mkdir()
     (folder / "Directory.srt/Nested.srt").touch()
@@ -152,11 +194,14 @@ def test_sibling_subtitle_discovery_and_conversion(backend, tmp_path):
 
     page = backend.get("/video/player", query_string=query).get_data(as_text=True)
     assert re.findall(r'<track .* label="([^"]+)">', page) == [
-        "Café &lt;&amp; &#34;alternate&#34;&gt; +#%.SRT", "Different.srt",
+        "Café &lt;&amp; &#34;alternate&#34;&gt; +#%.SRT",
+        "Different.srt",
     ]
     assert not re.search(r"<track[^>]*\bdefault\b", page)
 
-    response = backend.get("/video/subtitle", query_string={**query, "track": special_name})
+    response = backend.get(
+        "/video/subtitle", query_string={**query, "track": special_name}
+    )
     assert response.status_code == 200
     assert response.mimetype == "text/vtt"
     assert response.cache_control.private and response.cache_control.no_store
@@ -164,27 +209,58 @@ def test_sibling_subtitle_discovery_and_conversion(backend, tmp_path):
         "WEBVTT\n\n00:00:00.100 --> 00:00:01.234\nCafé\nSecond line\n\n"
         "00:01:00.000 --> 00:01:02.000\nLater\n"
     )
-    response = backend.get("/video/subtitle", query_string={**query, "track": "Different.srt"})
-    assert response.get_data(as_text=True) == "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nAlternate\n"
+    response = backend.get(
+        "/video/subtitle", query_string={**query, "track": "Different.srt"}
+    )
+    assert (
+        response.get_data(as_text=True)
+        == "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nAlternate\n"
+    )
 
     for name in ("Alias.srt", "Outside.srt", "Directory.srt", "Missing.srt"):
-        assert backend.get("/video/subtitle", query_string={**query, "track": name}).status_code == 404
-    for name in ("/Different.srt", "Directory.srt/Nested.srt", "../Different.srt",
-                 "Directory.srt\\Nested.srt", "Another.vtt", "Invalid\x00.srt"):
-        assert backend.get("/video/subtitle", query_string={**query, "track": name}).status_code == 400
+        assert (
+            backend.get(
+                "/video/subtitle", query_string={**query, "track": name}
+            ).status_code
+            == 404
+        )
+    for name in (
+        "/Different.srt",
+        "Directory.srt/Nested.srt",
+        "../Different.srt",
+        "Directory.srt\\Nested.srt",
+        "Another.vtt",
+        "Invalid\x00.srt",
+    ):
+        assert (
+            backend.get(
+                "/video/subtitle", query_string={**query, "track": name}
+            ).status_code
+            == 400
+        )
     assert backend.get("/video/subtitle", query_string=query).status_code == 400
     duplicate = [*query.items(), ("track", special_name), ("track", special_name)]
     assert backend.get("/video/subtitle", query_string=duplicate).status_code == 400
 
     (folder / "Episode.mp4").unlink()
-    assert backend.get("/video/subtitle", query_string={**query, "track": special_name}).status_code == 404
+    assert (
+        backend.get(
+            "/video/subtitle", query_string={**query, "track": special_name}
+        ).status_code
+        == 404
+    )
 
 
-@pytest.mark.parametrize("content", [
-    b"not a subtitle", b"\xff", b"",
-    b"1\n00:00:02,000 --> 00:00:01,000\nBackwards cue",
-    b"1\n00:00:00,000 --> 00:00:02,000\n",
-])
+@pytest.mark.parametrize(
+    "content",
+    [
+        b"not a subtitle",
+        b"\xff",
+        b"",
+        b"1\n00:00:02,000 --> 00:00:01,000\nBackwards cue",
+        b"1\n00:00:00,000 --> 00:00:02,000\n",
+    ],
+)
 def test_bad_sibling_subtitle_does_not_break_player(backend, tmp_path, content):
     folder = tmp_path / "media/movies"
     folder.mkdir(parents=True)
@@ -192,6 +268,8 @@ def test_bad_sibling_subtitle_does_not_break_player(backend, tmp_path, content):
     (folder / "Broken.srt").write_bytes(content)
 
     query = {"file": "/media/movies/Movie.mp4"}
-    response = backend.get("/video/subtitle", query_string={**query, "track": "Broken.srt"})
+    response = backend.get(
+        "/video/subtitle", query_string={**query, "track": "Broken.srt"}
+    )
     assert response.status_code == 422
     assert backend.get("/video/player", query_string=query).status_code == 200
