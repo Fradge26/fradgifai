@@ -1,0 +1,18 @@
+name: Deploy to Fradgify Prod Server
+
+on:
+  push:
+    branches: [master]
+
+permissions: {}
+
+jobs:
+  request:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Request deployment of the master commit
+        shell: bash
+        run: |
+          test "$GITHUB_REF" = refs/heads/master
+          printf 'Requested production deployment for `%s`. CT 222 verifies the exact commit before activation.\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
