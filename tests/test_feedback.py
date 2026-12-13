@@ -1,12 +1,13 @@
 import re
 import sqlite3
 from contextlib import closing
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
 from flask_app import main
 from flask_app.feedback import COOKIE_NAME
-from flask_app.feedback_store import WINDOW
+from flask_app.feedback_store import PAGE_SIZE, WINDOW, transaction
 
 LISTENER = {"fradgifai.listener_ingress": True}
 OWNER = {"fradgifai.owner_ingress": True, "REMOTE_USER": "owner"}
@@ -43,7 +44,7 @@ def owner(client, method, route="/admin/feedback", **kwargs):
 
 
 def browser_token(client):
-    response = listener(client, "GET")
+    response = listener(client, "GET", "/feedback/new")
     assert response.status_code == 200
     assert "no-store" in response.headers["Cache-Control"]
     cookie = response.headers.get("Set-Cookie")
@@ -82,7 +83,12 @@ def test_feedback_moderation_and_voting(feedback, monkeypatch):
     csrf = browser_token(feedback)
     submission = submit(feedback, csrf)
     assert submission.status_code == 303
+    destination = urlsplit(submission.location)
+    assert destination.path == "/feedback/"
+    assert parse_qs(destination.query) == {"result": ["submitted"], "focus": ["1"]}
+    assert destination.fragment == "request-1"
     page = listener(feedback, "GET", submission.location).data
+    assert b'id="request-1"' in page
     assert b"published with Pending status" in page
     assert b"Status: Pending" in page
     assert b"&lt;script&gt;unsafe&lt;/script&gt;" in page
@@ -348,3 +354,181 @@ def test_tampered_cookie_cannot_write(feedback):
         path="/feedback/",
     )
     assert submit(feedback, csrf).status_code == 403
+
+
+@pytest.mark.parametrize(
+    ("path", "section", "view"),
+    [
+        ("/feedback/", "Features", "Existing"),
+        ("/feedback/new", "Features", "New"),
+        ("/feedback/content/", "Content", "Existing"),
+        ("/feedback/content/new", "Content", "New"),
+    ],
+)
+def test_requests_navigation(feedback, path, section, view):
+    response = listener(feedback, "GET", path)
+    assert response.status_code == 200
+    page = response.data
+    assert b"<h1>Requests</h1>" in page
+    assert b"/static/js/add-navbar.js" in page
+    assert b"/static/js/custom-navbar.js" in page
+    assert f'aria-current="page">{section}</a>'.encode() in page
+    assert f'aria-current="page">{view}</a>'.encode() in page
+    assert page.count(b'aria-current="page"') == 2
+    if section == "Content":
+        assert b"Content requests are not available yet." in page
+        assert b"<form" not in page and b"Feature requests" not in page
+    elif view == "New":
+        assert b'for="title"' in page and b'for="description"' in page
+        assert b"Leave out personal information." in page
+    else:
+        assert b"Submit the first feature request" in page
+        assert b'for="title"' not in page
+
+
+def test_feedback_availability(feedback, monkeypatch):
+    path = "/feedback/availability"
+    response = listener(feedback, "GET", path)
+    assert response.status_code == 204
+    assert "no-store" in response.headers["Cache-Control"]
+    assert "Set-Cookie" not in response.headers
+    assert feedback.get(path).status_code == 403
+
+    monkeypatch.setitem(main.app.config, "FEEDBACK_SIGNING_KEY", None)
+    for path in (
+        "/feedback/availability",
+        "/feedback/",
+        "/feedback/new",
+        "/feedback/content/",
+        "/feedback/content/new",
+    ):
+        assert listener(feedback, "GET", path).status_code == 503
+    assert b">Feature requests</a>" not in feedback.get("/").data
+
+
+def card_ids(page):
+    pattern = rb'<article class="request-card" id="request-(\d+)"'
+    return [int(i) for i in re.findall(pattern, page)]
+
+
+def test_legacy_pagination_bookmark(feedback):
+    token = browser_token(feedback)
+    with transaction(main.app.config["FEEDBACK_DIRECTORY"], write=True) as db:
+        db.executemany(
+            """
+            INSERT INTO requests (id, title, description, state)
+            VALUES (?, 'Request', 'Description', ?)
+            """,
+            [(i, "published") for i in range(1, 2 * PAGE_SIZE + 1)]
+            + [(2 * PAGE_SIZE + 1, "hidden"), (2 * PAGE_SIZE + 2, "published")],
+        )
+
+    # The base application used the last ID on its ascending first page.
+    bookmark = f"/feedback/?after={PAGE_SIZE}"
+    expected_ids = list(range(PAGE_SIZE + 1, 2 * PAGE_SIZE + 1))
+    response = listener(feedback, "GET", bookmark)
+    assert response.status_code == 200
+    assert card_ids(response.data) == expected_ids
+
+    next_url = f"/feedback/?after={2 * PAGE_SIZE}"
+    assert f'href="{next_url}">Next page'.encode() in response.data
+    assert card_ids(listener(feedback, "GET", next_url).data) == [2 * PAGE_SIZE + 2]
+
+    vote_path = re.search(
+        rb'action="(/feedback/requests/\d+/vote\?[^"]+)"', response.data
+    )
+    assert vote_path is not None
+    response = listener(
+        feedback,
+        "POST",
+        vote_path[1].decode().replace("&amp;", "&"),
+        data={"csrf": token},
+    )
+    assert response.status_code == 303
+    result = listener(feedback, "GET", response.location)
+    assert card_ids(result.data) == expected_ids
+    assert b"Your vote was recorded." in result.data
+
+
+def test_filter_order_and_pagination(feedback):
+    token = browser_token(feedback)
+    with transaction(main.app.config["FEEDBACK_DIRECTORY"], write=True) as db:
+        db.executemany(
+            """
+            INSERT INTO requests (id, title, description, state, status, votes, submitted_at)
+            VALUES (?, ?, 'Description', ?, ?, ?, ?)
+            """,
+            [
+                (i, f"Request {i}", "published", "approved", 3, None)
+                for i in range(1, PAGE_SIZE + 2)
+            ]
+            + [
+                (90, "High votes", "published", "approved", 9, "2026-10-12"),
+                (91, "Newest", "published", "approved", 1, "2026-10-13"),
+                (92, "Pending example", "published", "pending", 99, None),
+                (93, "Private example", "hidden", "approved", 99, None),
+                (94, "Deleted example", "published", "approved", 99, None),
+            ],
+        )
+        db.execute("DELETE FROM requests WHERE id = 94")
+
+    listing = "/feedback/?status=approved&sort=votes"
+    first = listener(feedback, "GET", listing).data
+    assert card_ids(first) == [90, *range(PAGE_SIZE + 1, 2, -1)]
+    assert b"/feedback/?status=approved&amp;sort=votes&amp;page=2" in first
+    assert b"Private example" not in first and b"Deleted example" not in first
+    second = listener(feedback, "GET", listing + "&page=2").data
+    assert card_ids(second) == [2, 1, 91]
+    assert b"Previous page" in second and b"Next page" not in second
+    newest = listener(feedback, "GET", "/feedback/?status=approved").data
+    assert card_ids(newest)[:3] == [91, 90, PAGE_SIZE + 1]
+    assert card_ids(listener(feedback, "GET", "/feedback/?focus=1").data)[-1] == 1
+    for request_id in (93, 94):
+        response = listener(feedback, "GET", f"/feedback/?focus={request_id}")
+        assert response.status_code == 404
+
+    no_matches = listener(feedback, "GET", "/feedback/?status=rejected&sort=votes").data
+    assert b"No feature requests match this status." in no_matches
+    assert b'href="/feedback/?sort=votes">Clear the status filter' in no_matches
+    response = listener(
+        feedback,
+        "POST",
+        "/feedback/requests/1/vote?status=approved&sort=votes&page=2",
+        data={"csrf": token},
+    )
+    assert response.status_code == 303
+    assert parse_qs(urlsplit(response.location).query) == {
+        "status": ["approved"],
+        "sort": ["votes"],
+        "page": ["2"],
+        "result": ["voted"],
+    }
+    result = listener(feedback, "GET", response.location)
+    assert b"Your vote was recorded." in result.data
+
+
+def test_submission_errors_keep_input(feedback):
+    token = browser_token(feedback)
+    invalid = submit(feedback, token, title=" ", description="<b>Keep this text</b>")
+    assert invalid.status_code == 400
+    assert b'role="alert">Enter a title of 1 to 120 characters.' in invalid.data
+    assert b"&lt;b&gt;Keep this text&lt;/b&gt;" in invalid.data
+    assert b'aria-current="page">New</a>' in invalid.data
+
+    original = submit(feedback, token, title="First request")
+    assert original.status_code == 303
+    for _ in range(2):
+        assert listener(feedback, "GET", original.location).status_code == 200
+    assert len(owner(feedback, "GET").json["requests"]) == 1
+    duplicate = submit(feedback, token, title="First request")
+    assert duplicate.status_code == 409
+    assert b'role="alert"' in duplicate.data
+    assert b"This request or vote has already been recorded" in duplicate.data
+    assert b'value="First request"' in duplicate.data
+
+    for title in ("Second request", "Third request"):
+        assert submit(feedback, token, title=title).status_code == 303
+    limited = submit(feedback, token, title="Fourth request")
+    assert limited.status_code == 429
+    assert b"Try again later." in limited.data
+    assert b'value="Fourth request"' in limited.data

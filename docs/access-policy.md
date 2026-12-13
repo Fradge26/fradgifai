@@ -44,13 +44,22 @@ Set `FRADGIFAI_OWNER_ADMIN_PRINCIPAL` to the exact authorised principal and `FRA
 
 ## Feature requests application contract
 
-`GET /feedback/` lists published requests and provides forms for submission and voting.
+`GET /feedback/` opens Requests at Features > Existing. The listing accepts
+`status`, `sort` and `page` parameters and defaults to All and Newest on page 1.
+Old `after` cursor bookmarks map onto numbered pages. A `focus` request ID opens
+the page containing that published card. Unknown, hidden and deleted IDs return
+404. `GET /feedback/new` opens the submission form. `/feedback/content/` and
+`/feedback/content/new` are placeholders. The shared navbar shows Requests when
+the listener-only `GET /feedback/availability` returns 204.
+
 `POST /feedback/requests` accepts a title up to 120 characters and a description up
-to 2,000 characters. `POST /feedback/requests/<id>/vote` adds one vote to a
-published request. Forms require a matching CSRF token and feedback cookie.
-Successful writes redirect back to the list. Invalid input returns 400, missing
+to 2,000 characters. It redirects to the published card using the default sort and
+filter. `POST /feedback/requests/<id>/vote` votes on a published Pending or Approved
+request and redirects with the current filter, sort and page. Forms require a
+matching CSRF token and feedback cookie. Invalid input returns 400, missing
 access or CSRF returns 403, an unavailable vote target returns 404, a duplicate
-returns 409, and a write limit returns 429.
+returns 409, and a write limit returns 429. Recoverable submission errors
+redisplay the form with the entered text.
 
 After validating anonymous access, the trusted listener-side WSGI adapter sets
 `fradgifai.listener_ingress` to the Python boolean `True` for the feedback

@@ -3,57 +3,130 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Feature requests · FradgifAI</title>
+    <title>Requests · FradgifAI</title>
     {% include "favicon.html" %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/homepage.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/feedback.css') }}">
+    <script src="{{ url_for('static', filename='js/add-navbar.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/custom-navbar.js') }}" defer></script>
 </head>
 <body>
-<main class="section content">
-    <a href="{{ url_for('home.homepage') }}">Home</a>
-    <h1>Feature requests</h1>
-    {% if submitted %}<p role="status">Your request was published with Pending status.</p>{% endif %}
-    {% if voted %}<p role="status">Your vote was recorded.</p>{% endif %}
-    <form method="post" action="{{ url_for('feedback.submit') }}">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <div class="field">
-            <label class="label" for="title">Title</label>
-            <input class="input" id="title" name="title" maxlength="{{ title_limit }}" required>
-        </div>
-        <div class="field">
-            <label class="label" for="description">Description</label>
-            <textarea class="textarea" id="description" name="description" maxlength="{{ description_limit }}" required></textarea>
-        </div>
-        <p>Requests are published immediately. Leave out personal information.</p>
-        <button class="button is-link" type="submit">Submit request</button>
-    </form>
-    <h2>Published requests</h2>
-    {% for item in requests %}
-        <article>
-            <h3>{{ item.title }}</h3>
-            <p>{{ item.description }}</p>
-            <p>Status: {{ item.status|capitalize }}</p>
-            {% if item.submitted_at %}
-                <p>Submitted <time datetime="{{ item.submitted_at }}">{{ item.submitted_at[:10] }}</time></p>
-            {% endif %}
-            {% if item.status == 'implemented' and item.completed_at %}
-                <p>Completed <time datetime="{{ item.completed_at }}">{{ item.completed_at[:10] }}</time></p>
-            {% endif %}
-            {% if item.owner_response %}<p><strong>Owner response</strong> {{ item.owner_response }}</p>{% endif %}
-            {% if item.github_issue and item.status in ('approved', 'implemented') %}
-                <p>GitHub issue <a href="https://github.com/Fradge26/fradgifai/issues/{{ item.github_issue }}">#{{ item.github_issue }}</a></p>
-            {% endif %}
-            {% if item.status in votable_statuses %}
-            <form method="post" action="{{ url_for('feedback.vote', request_id=item.id, after=request.args.get('after', 0)) }}">
-                <input type="hidden" name="csrf" value="{{ csrf }}">
-                <button class="button" type="submit" aria-label="Vote for {{ item.title }}">Vote</button>
-            </form>
-            {% endif %}
-            <p>{{ item.votes }} votes</p>
-        </article>
+{% macro tab(label, href, active) %}
+    <a href="{{ href }}"{% if active %} aria-current="page"{% endif %}>{{ label }}</a>
+{% endmacro %}
+<main class="section content requests-page">
+    <h1>Requests</h1>
+    <nav class="request-tabs" aria-label="Request type">
+        {{ tab("Content", url_for("feedback.content", view="existing"), section == "content") }}
+        {{ tab("Features", url_for("feedback.index"), section == "features") }}
+    </nav>
+    <nav class="request-tabs" aria-label="{{ section|capitalize }} views">
+        {% if section == "content" %}
+            {{ tab("Existing", url_for("feedback.content", view="existing"), view == "existing") }}
+            {{ tab("New", url_for("feedback.content", view="new"), view == "new") }}
+        {% else %}
+            {{ tab("Existing", url_for("feedback.index"), view == "existing") }}
+            {{ tab("New", url_for("feedback.new"), view == "new") }}
+        {% endif %}
+    </nav>
+
+    {% if section == "content" %}
+        <p>Content requests are not available yet.</p>
+    {% elif view == "new" %}
+        <h2>Submit a feature request</h2>
+        {% if error %}<p class="request-error" role="alert">{{ error }}</p>{% endif %}
+        <form class="request-submission" method="post" action="{{ url_for('feedback.submit') }}">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <p>Requests are published immediately. Leave out personal information.</p>
+            <div class="field">
+                <label class="label" for="title">Title</label>
+                <input class="input" id="title" name="title" maxlength="{{ title_limit }}" value="{{ title|default('') }}" required>
+            </div>
+            <div class="field">
+                <label class="label" for="description">Description</label>
+                <textarea class="textarea" id="description" name="description" maxlength="{{ description_limit }}" required>
+{{ description|default('') }}</textarea>
+            </div>
+            <button class="button is-link" type="submit">Submit request</button>
+        </form>
     {% else %}
-        <p>No published requests on this page.</p>
-    {% endfor %}
-    {% if next_cursor %}<a href="{{ url_for('feedback.index', after=next_cursor) }}">More requests</a>{% endif %}
+        <h2>Feature requests</h2>
+        {% if submitted %}<p role="status">Your request was published with Pending status.</p>{% endif %}
+        {% if voted %}<p role="status">Your vote was recorded.</p>{% endif %}
+        <form class="request-filters" method="get" action="{{ url_for('feedback.index') }}">
+            <div>
+                <label class="label" for="status">Status</label>
+                <div class="select">
+                    <select id="status" name="status">
+                        {% for status in statuses %}
+                        <option value="{{ status }}"{% if status == options.status %} selected{% endif %}>{{ status|capitalize }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label class="label" for="sort">Sort by</label>
+                <div class="select">
+                    <select id="sort" name="sort">
+                        <option value="newest"{% if options.sort == 'newest' %} selected{% endif %}>Newest</option>
+                        <option value="votes"{% if options.sort == 'votes' %} selected{% endif %}>Most votes</option>
+                    </select>
+                </div>
+            </div>
+            <button class="button" type="submit">Apply</button>
+        </form>
+        <div class="request-cards">
+            {% for item in requests %}
+            <article class="request-card" id="request-{{ item.id }}" tabindex="-1">
+                <h3><a href="{{ url_for('feedback.index', focus=item.id, _anchor='request-' ~ item.id) }}">{{ item.title }}</a></h3>
+                <p class="request-text">{{ item.description }}</p>
+                <p><span class="request-status request-status-{{ item.status }}">Status: {{ item.status|capitalize }}</span></p>
+                {% if item.submitted_at %}
+                    <p>Submitted <time datetime="{{ item.submitted_at }}">{{ item.submitted_at[:10] }}</time></p>
+                {% endif %}
+                {% if item.status == 'implemented' and item.completed_at %}
+                    <p>Completed <time datetime="{{ item.completed_at }}">{{ item.completed_at[:10] }}</time></p>
+                {% endif %}
+                {% if item.owner_response %}
+                    <p class="request-text"><strong>Owner response</strong><br>{{ item.owner_response }}</p>
+                {% endif %}
+                {% if item.github_issue and item.status in ('approved', 'implemented') %}
+                    <p>GitHub issue <a href="https://github.com/Fradge26/fradgifai/issues/{{ item.github_issue }}">#{{ item.github_issue }}</a></p>
+                {% endif %}
+                <p>{{ item.votes }} {{ 'vote' if item.votes == 1 else 'votes' }}</p>
+                {% if item.status in votable_statuses %}
+                <form method="post" action="{{ url_for('feedback.vote', request_id=item.id, **options) }}">
+                    <input type="hidden" name="csrf" value="{{ csrf }}">
+                    <button class="button" type="submit" aria-label="Vote for {{ item.title }}">Vote</button>
+                </form>
+                {% endif %}
+            </article>
+            {% else %}
+                {% if options.after %}
+                    <p>No more feature requests. <a href="{{ url_for('feedback.index') }}">View all feature requests</a>.</p>
+                {% elif filter_empty %}
+                    <p>No feature requests match this status. <a href="{{ url_for('feedback.index', sort=options.sort) }}">Clear the status filter</a>.</p>
+                {% else %}
+                    <p>No feature requests yet. <a href="{{ url_for('feedback.new') }}">Submit the first feature request</a>.</p>
+                {% endif %}
+            {% endfor %}
+        </div>
+        {% if options.after and has_next %}
+        <nav class="request-pagination" aria-label="Feature request pages">
+            <a href="{{ url_for('feedback.index', after=requests[-1].id) }}">Next page</a>
+        </nav>
+        {% elif options.page > 1 or has_next %}
+        <nav class="request-pagination" aria-label="Feature request pages">
+            {% if options.page > 1 %}
+                <a href="{{ url_for('feedback.index', status=options.status, sort=options.sort, page=options.page - 1) }}">Previous page</a>
+            {% endif %}
+            <span aria-current="page">Page {{ options.page }}</span>
+            {% if has_next %}
+                <a href="{{ url_for('feedback.index', status=options.status, sort=options.sort, page=options.page + 1) }}">Next page</a>
+            {% endif %}
+        </nav>
+        {% endif %}
+    {% endif %}
 </main>
 </body>
 </html>

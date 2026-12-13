@@ -102,6 +102,44 @@ def list_requests(connection, after, *, public):
     ).fetchall()
 
 
+def has_public_requests(connection):
+    row = connection.execute(
+        "SELECT 1 FROM requests WHERE state = 'published' LIMIT 1"
+    ).fetchone()
+    return row is not None
+
+
+def public_request_page(connection, status, sort, page, *, focus=None):
+    visible = "state = 'published' AND (? = 'all' OR status = ?)"
+    filters = (status, status)
+    order = "submitted_at DESC, id DESC"
+    if sort == "votes":
+        order = "votes DESC, " + order
+
+    if focus is not None:
+        position = connection.execute(
+            f"""
+            SELECT position FROM (
+                SELECT id, ROW_NUMBER() OVER (ORDER BY {order}) AS position
+                FROM requests WHERE {visible}
+            ) WHERE id = ?
+            """,
+            (*filters, focus),
+        ).fetchone()
+        if position is None:
+            return None, page
+        page = (position["position"] - 1) // PAGE_SIZE + 1
+    rows = connection.execute(
+        f"""
+        SELECT id, title, description, votes, status, submitted_at,
+               completed_at, owner_response, github_issue
+        FROM requests WHERE {visible} ORDER BY {order} LIMIT ? OFFSET ?
+        """,
+        (*filters, PAGE_SIZE + 1, (page - 1) * PAGE_SIZE),
+    ).fetchall()
+    return rows, page
+
+
 def record_write(connection, action, actor, duplicate_key, now):
     total, by_actor, duplicates = connection.execute(
         """

@@ -43,6 +43,22 @@ document.addEventListener("DOMContentLoaded", () => {
     const searchForm = navbar.querySelector('#navbar-search');
     const searchInput = searchForm.querySelector('input');
     const libraryLinks = navbar.querySelector('.navbar-start');
+    // The same navigation is used on Flask pages and static directory listings.
+    fetch('/feedback/availability', { redirect: 'error' }).then(response => {
+        if (response.status !== 204) {
+            return;
+        }
+        const requestsLink = document.createElement('a');
+        requestsLink.className = 'navbar-item navbar-requests';
+        requestsLink.href = '/feedback/';
+        requestsLink.textContent = 'Requests';
+        if (window.location.pathname.startsWith('/feedback/')) {
+            requestsLink.setAttribute('aria-current', 'page');
+        }
+        libraryLinks.querySelector('a:last-of-type').after(requestsLink);
+    }).catch(() => {
+        // Keep the link hidden if feedback availability cannot be checked.
+    });
     const burger = navbar.querySelector('.navbar-burger');
     const desktop = window.matchMedia('(min-width: 1024px)');
 

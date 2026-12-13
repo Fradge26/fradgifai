@@ -21,12 +21,16 @@ from flask import (
     url_for,
 )
 from itsdangerous import BadData, URLSafeTimedSerializer
+from werkzeug.exceptions import BadRequest, Conflict, TooManyRequests
 
 from .feedback_store import (
     PAGE_SIZE,
+    STATUSES,
     VOTABLE_STATUSES,
     WINDOW,
+    has_public_requests,
     list_requests,
+    public_request_page,
     record_write,
     transaction,
     utc_timestamp,
@@ -97,32 +101,42 @@ def prevent_caching(response):
     return response
 
 
-def page_cursor():
-    cursor = request.args.get("after", "0")
-    if not cursor.isascii() or not cursor.isdecimal() or len(cursor) > 19:
+def number_arg(name, default, minimum=0, maximum=MAX_ID):
+    raw = request.args.get(name)
+    if raw is None:
+        return default
+    if not raw.isascii() or not raw.isdecimal() or len(raw) > 19:
         abort(400)
-    value = int(cursor)
-    if value > MAX_ID:
+    value = int(raw)
+    if not minimum <= value <= maximum:
         abort(400)
     return value
 
 
-@feedback_bp.get("/")
-def index():
-    with feedback_database() as db:
-        rows = list_requests(db, page_cursor(), public=True)
+def page_cursor():
+    return number_arg("after", 0)
+
+
+def listing_options():
+    status = request.args.get("status", "all")
+    sort = request.args.get("sort", "newest")
+    if status not in ("all", *STATUSES) or sort not in ("newest", "votes"):
+        abort(400)
+    page = number_arg("page", 1, minimum=1, maximum=MAX_ID // PAGE_SIZE)
+    return {"status": status, "sort": sort, "page": page}
+
+
+def render_requests(section, view, **context):
     token = g.feedback_token or secrets.token_urlsafe(32)
     response = make_response(
         render_template(
             "feedback.html",
-            requests=rows[:PAGE_SIZE],
-            next_cursor=rows[PAGE_SIZE - 1]["id"] if len(rows) > PAGE_SIZE else None,
+            section=section,
+            view=view,
             csrf=token,
-            submitted=request.args.get("result") == "submitted",
-            voted=request.args.get("result") == "voted",
-            votable_statuses=VOTABLE_STATUSES,
             title_limit=TITLE_LIMIT,
             description_limit=DESCRIPTION_LIMIT,
+            **context,
         )
     )
     if not g.feedback_token and request.method == "GET":
@@ -136,6 +150,63 @@ def index():
             samesite="Strict",
         )
     return response
+
+
+@feedback_bp.get("/availability")
+def availability():
+    return "", 204
+
+
+@feedback_bp.get("/")
+def index():
+    options = listing_options()
+    focus = number_arg("focus", None, minimum=1)
+    after = page_cursor()
+    # Old links use ascending ID cursors. Filter and sort forms start a numbered list.
+    legacy_bookmark = (
+        after > 0
+        and focus is None
+        and options == {"status": "all", "sort": "newest", "page": 1}
+    )
+    with feedback_database() as db:
+        if legacy_bookmark:
+            rows = list_requests(db, after, public=True)
+            options["after"] = after
+        else:
+            rows, options["page"] = public_request_page(db, **options, focus=focus)
+        filter_empty = (
+            rows == [] and options["status"] != "all" and has_public_requests(db)
+        )
+    if rows is None:
+        abort(404)
+    if not rows and options["page"] > 1:
+        return redirect(
+            url_for(".index", status=options["status"], sort=options["sort"])
+        )
+    result = request.args.get("result")
+    return render_requests(
+        "features",
+        "existing",
+        requests=rows[:PAGE_SIZE],
+        has_next=len(rows) > PAGE_SIZE,
+        filter_empty=filter_empty,
+        options=options,
+        submitted=result == "submitted" and focus is not None,
+        voted=result == "voted",
+        votable_statuses=VOTABLE_STATUSES,
+        statuses=("all", "pending", "approved", "implemented", "rejected"),
+    )
+
+
+@feedback_bp.get("/new")
+def new():
+    return render_requests("features", "new")
+
+
+@feedback_bp.get("/content/", defaults={"view": "existing"})
+@feedback_bp.get("/content/new", defaults={"view": "new"})
+def content(view):
+    return render_requests("content", view)
 
 
 def validated_text(field, limit):
@@ -166,25 +237,46 @@ def accept_write(db, action, duplicate_key):
 
 @feedback_bp.post("/requests")
 def submit():
-    title = validated_text("title", TITLE_LIMIT)
-    description = validated_text("description", DESCRIPTION_LIMIT)
-    normalized = [" ".join(value.casefold().split()) for value in (title, description)]
-    fingerprint = digest("submission", "\n".join(normalized))
-    with feedback_database(write=True) as db:
-        accept_write(db, "submit", fingerprint)
-        db.execute(
-            """
-            INSERT INTO requests (title, description, state, submitted_at)
-            VALUES (?, ?, 'published', ?)
-            """,
-            (title, description, utc_timestamp()),
+    try:
+        title = validated_text("title", TITLE_LIMIT)
+        description = validated_text("description", DESCRIPTION_LIMIT)
+        normalized = [
+            " ".join(value.casefold().split()) for value in (title, description)
+        ]
+        fingerprint = digest("submission", "\n".join(normalized))
+        with feedback_database(write=True) as db:
+            accept_write(db, "submit", fingerprint)
+            request_id = db.execute(
+                """
+                INSERT INTO requests (title, description, state, submitted_at)
+                VALUES (?, ?, 'published', ?)
+                """,
+                (title, description, utc_timestamp()),
+            ).lastrowid
+    except (BadRequest, Conflict, TooManyRequests) as error:
+        response = render_requests(
+            "features",
+            "new",
+            error=error.description,
+            title=request.form.get("title", ""),
+            description=request.form.get("description", ""),
         )
-    return redirect(url_for(".index", result="submitted"), code=303)
+        response.status_code = error.code
+        return response
+    return redirect(
+        url_for(
+            ".index",
+            result="submitted",
+            focus=request_id,
+            _anchor=f"request-{request_id}",
+        ),
+        code=303,
+    )
 
 
 @feedback_bp.post("/requests/<int:request_id>/vote")
 def vote(request_id):
-    # Preserve the page when voting on older requests.
+    options = listing_options()
     after = page_cursor()
     if request_id > MAX_ID:
         abort(404)
@@ -197,4 +289,6 @@ def vote(request_id):
             abort(404)
         accept_write(db, "vote", digest("vote", f"{request_id}:{g.feedback_token}"))
         db.execute("UPDATE requests SET votes = votes + 1 WHERE id = ?", (request_id,))
-    return redirect(url_for(".index", after=after, result="voted"), code=303)
+    if after:
+        options["after"] = after
+    return redirect(url_for(".index", **options, result="voted"), code=303)
