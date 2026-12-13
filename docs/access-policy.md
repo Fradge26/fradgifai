@@ -68,7 +68,8 @@ invalidates feedback cookies and resets duplicate matching against existing
 abuse rows. Set `FRADGIFAI_FEEDBACK_DIRECTORY` to a private persistent directory
 outside served trees. The default is `.fradgifai-state/feedback`. Workers must
 share the same local filesystem with SQLite locking and rollback journals.
-`feedback.sqlite3` stores text, moderation state and aggregate votes.
+`feedback.sqlite3` stores request text, visibility, development status, UTC
+timestamps, owner responses, GitHub issue numbers and aggregate votes.
 `feedback-abuse.sqlite3` separately stores keyed fingerprints and expiry
 times. Back up the feedback records with a SQLite-consistent backup and omit
 the disposable abuse database. Schedule `flask --app flask_app.main
@@ -83,21 +84,48 @@ vote once per request during its lifetime. A subsequent cookie can vote again.
 The aggregate limits constrain cookie rotation and one-person-one-vote remains
 unenforceable with anonymous access.
 
-All submissions enter the private pending queue. From the owner ingress, use
-`GET /admin/feedback` to view the queue, following `next_after` via
-`?after=<id>`. Obtain the owner cookie and CSRF token from `GET /admin/`.
-Send the cookie and `X-CSRF-Token` when posting to
-`/admin/feedback/<id>/publish`, `/admin/feedback/<id>/hide` or
-`/admin/feedback/<id>/delete`. Publish after checking the text for abuse and
-personal information, hide to remove a request from the public list and stop new
-votes, or delete to remove the record and aggregate total. Records remain until
-the owner deletes them. Deletion does not alter existing backups or unexpired
-abuse controls. Moderation logs contain fixed action and outcome fields.
+New submissions are published immediately as Pending. Visible Pending and
+Approved requests accept eligible votes. Rejected and Implemented requests
+remain visible until hidden or deleted and voting is closed. Status and
+visibility changes preserve the vote total. The submission timestamp is recorded
+once. Entering Implemented records the completion timestamp, and reopening
+clears it. Public dates are shown in UTC when known.
 
-The owner reviews published feedback and votes when deciding what to pursue.
-For work they choose to admit, the owner creates or updates a GitHub issue
-through the trusted ticket workflow using a reviewed summary and explicit
-authorisation. Submissions and votes carry no work authority.
+From the private owner ingress, use `GET /admin/feedback` to view all requests,
+following `next_after` via `?after=<id>`. Obtain the owner cookie and CSRF token
+from `GET /admin/`. Send both the cookie and `X-CSRF-Token` for every change.
+Use `PATCH /admin/feedback/<id>` with a JSON object containing any of these
+fields. Omitted fields retain their current values.
+
+- `status` accepts `pending`, `approved`, `rejected` or `implemented`.
+- `state` accepts `published` or `hidden`. Hidden requests are private and cannot
+  receive votes. Restoring a request retains its lifecycle data.
+- `owner_response` accepts up to 2,000 characters of plain text. Send `null` or
+  an empty string to clear it.
+- `github_issue` accepts a positive JSON integer up to SQLite's signed 64-bit
+  limit. Send `null` to clear it. The public link targets the Fradge26/fradgifai
+  repository and appears for Approved and Implemented requests.
+
+The existing POST actions at `/admin/feedback/<id>/publish`, `/hide` and
+`/delete` still publish or restore, hide and delete respectively. Deletion
+removes the request and its vote total. Existing backups and unexpired abuse
+records follow their own retention. Moderation logs contain fixed action and
+outcome fields.
+
+Before upgrading, take a SQLite-consistent backup of the durable feedback
+database. The first access upgrades the schema in a transaction. Existing
+requests start with Pending status and retain their previous visibility, IDs,
+text and vote totals. Previously unreviewed and hidden requests stay private
+until published. Deleted requests stay deleted and unknown dates stay unset.
+The migration can be rerun safely. If an upgrade fails, SQLite rolls back the
+schema transaction and the next access can retry after the underlying problem
+is corrected. To recover from a backup, stop feedback writers before restoring
+the durable database. Restoring an earlier snapshot replaces later changes and
+can restore requests deleted after the backup.
+
+The owner creates and authorises work through the trusted ticket workflow.
+Submissions, votes, lifecycle changes and GitHub references do not create or
+synchronise issues or authorise development work.
 
 ## Ownership and validation
 

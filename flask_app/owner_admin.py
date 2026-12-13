@@ -3,13 +3,14 @@
 import logging
 import os
 import secrets
+import unicodedata
 
 from click import ClickException
 from flask import Blueprint, abort, current_app, g, jsonify, request
 from itsdangerous import BadData, URLSafeTimedSerializer
 
-from .feedback import MAX_ID, feedback_database, page_cursor
-from .feedback_store import PAGE_SIZE, list_requests
+from .feedback import DESCRIPTION_LIMIT, MAX_ID, feedback_database, page_cursor
+from .feedback_store import PAGE_SIZE, STATUSES, list_requests, utc_timestamp
 from .search_index import rebuild_snapshot
 
 owner_admin_bp = Blueprint("owner_admin", __name__, url_prefix="/admin")
@@ -123,3 +124,64 @@ def moderate_feedback(request_id, action):
             abort(404)
     AUDIT_LOG.warning("owner action=feedback-%s outcome=succeeded", action)
     return jsonify(status=action)
+
+
+@owner_admin_bp.patch("/feedback/<int:request_id>")
+def update_feedback(request_id):
+    if request_id > MAX_ID:
+        abort(404)
+    request.max_content_length = 32768
+    fields = request.get_json()
+    allowed_fields = {"status", "state", "owner_response", "github_issue"}
+    if not isinstance(fields, dict) or not fields or fields.keys() - allowed_fields:
+        abort(400)
+    if "status" in fields and fields["status"] not in STATUSES:
+        abort(400)
+    if "state" in fields and fields["state"] not in ("published", "hidden"):
+        abort(400)
+    issue = fields.get("github_issue")
+    if issue is not None and (type(issue) is not int or not 1 <= issue <= MAX_ID):
+        abort(400)
+    response = fields.get("owner_response")
+    if response is not None:
+        if not isinstance(response, str):
+            abort(400)
+        response = unicodedata.normalize("NFC", response).strip()
+        if len(response) > DESCRIPTION_LIMIT or any(
+            unicodedata.category(char) in ("Cc", "Cs") and char not in "\t\r\n"
+            for char in response
+        ):
+            abort(400)
+        fields["owner_response"] = response or None
+
+    with feedback_database(write=True) as db:
+        item = db.execute(
+            "SELECT status, state, owner_response, github_issue, completed_at "
+            "FROM requests WHERE id = ?",
+            (request_id,),
+        ).fetchone()
+        if item is None:
+            abort(404)
+        status = fields.get("status", item["status"])
+        completed_at = item["completed_at"]
+        if status != "implemented":
+            completed_at = None
+        elif item["status"] != "implemented":
+            completed_at = utc_timestamp()
+        db.execute(
+            """
+            UPDATE requests SET status = ?, state = ?, owner_response = ?,
+                                github_issue = ?, completed_at = ?
+            WHERE id = ?
+            """,
+            (
+                status,
+                fields.get("state", item["state"]),
+                fields.get("owner_response", item["owner_response"]),
+                fields.get("github_issue", item["github_issue"]),
+                completed_at,
+                request_id,
+            ),
+        )
+    AUDIT_LOG.warning("owner action=feedback-update outcome=succeeded")
+    return jsonify(status="updated")

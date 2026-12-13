@@ -11,7 +11,7 @@
 <main class="section content">
     <a href="{{ url_for('home.homepage') }}">Home</a>
     <h1>Feature requests</h1>
-    {% if submitted %}<p role="status">Your request was sent for owner review.</p>{% endif %}
+    {% if submitted %}<p role="status">Your request was published with Pending status.</p>{% endif %}
     {% if voted %}<p role="status">Your vote was recorded.</p>{% endif %}
     <form method="post" action="{{ url_for('feedback.submit') }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -23,7 +23,7 @@
             <label class="label" for="description">Description</label>
             <textarea class="textarea" id="description" name="description" maxlength="{{ description_limit }}" required></textarea>
         </div>
-        <p>Requests may be published after review. Leave out personal information.</p>
+        <p>Requests are published immediately. Leave out personal information.</p>
         <button class="button is-link" type="submit">Submit request</button>
     </form>
     <h2>Published requests</h2>
@@ -31,11 +31,24 @@
         <article>
             <h3>{{ item.title }}</h3>
             <p>{{ item.description }}</p>
+            <p>Status: {{ item.status|capitalize }}</p>
+            {% if item.submitted_at %}
+                <p>Submitted <time datetime="{{ item.submitted_at }}">{{ item.submitted_at[:10] }}</time></p>
+            {% endif %}
+            {% if item.status == 'implemented' and item.completed_at %}
+                <p>Completed <time datetime="{{ item.completed_at }}">{{ item.completed_at[:10] }}</time></p>
+            {% endif %}
+            {% if item.owner_response %}<p><strong>Owner response</strong> {{ item.owner_response }}</p>{% endif %}
+            {% if item.github_issue and item.status in ('approved', 'implemented') %}
+                <p>GitHub issue <a href="https://github.com/Fradge26/fradgifai/issues/{{ item.github_issue }}">#{{ item.github_issue }}</a></p>
+            {% endif %}
+            {% if item.status in votable_statuses %}
             <form method="post" action="{{ url_for('feedback.vote', request_id=item.id, after=request.args.get('after', 0)) }}">
                 <input type="hidden" name="csrf" value="{{ csrf }}">
                 <button class="button" type="submit" aria-label="Vote for {{ item.title }}">Vote</button>
-                <span>{{ item.votes }} votes</span>
             </form>
+            {% endif %}
+            <p>{{ item.votes }} votes</p>
         </article>
     {% else %}
         <p>No published requests on this page.</p>
