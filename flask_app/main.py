@@ -5,6 +5,7 @@ from flask import Flask, abort, jsonify, send_from_directory
 from werkzeug.security import safe_join
 
 from .api import music_bp
+from .feedback import configure_feedback
 from .home import home_bp
 from .owner_admin import configure_owner_admin
 from .paths import (
@@ -94,6 +95,7 @@ app.register_blueprint(music_bp, url_prefix="/music")
 app.register_blueprint(video_bp, url_prefix="/video")
 app.register_blueprint(pdf_bp, url_prefix="/pdf")
 app.register_blueprint(search_bp)
+configure_feedback(app)
 configure_owner_admin(app)
 app.cli.add_command(rebuild_search)
 

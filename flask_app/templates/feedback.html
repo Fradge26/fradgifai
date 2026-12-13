@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en" class="theme-dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Feature requests · FradgifAI</title>
+    {% include "favicon.html" %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/homepage.min.css') }}">
+</head>
+<body>
+<main class="section content">
+    <a href="{{ url_for('home.homepage') }}">Home</a>
+    <h1>Feature requests</h1>
+    {% if submitted %}<p role="status">Your request was sent for owner review.</p>{% endif %}
+    {% if voted %}<p role="status">Your vote was recorded.</p>{% endif %}
+    <form method="post" action="{{ url_for('feedback.submit') }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div class="field">
+            <label class="label" for="title">Title</label>
+            <input class="input" id="title" name="title" maxlength="{{ title_limit }}" required>
+        </div>
+        <div class="field">
+            <label class="label" for="description">Description</label>
+            <textarea class="textarea" id="description" name="description" maxlength="{{ description_limit }}" required></textarea>
+        </div>
+        <p>Requests may be published after review. Leave out personal information.</p>
+        <button class="button is-link" type="submit">Submit request</button>
+    </form>
+    <h2>Published requests</h2>
+    {% for item in requests %}
+        <article>
+            <h3>{{ item.title }}</h3>
+            <p>{{ item.description }}</p>
+            <form method="post" action="{{ url_for('feedback.vote', request_id=item.id, after=request.args.get('after', 0)) }}">
+                <input type="hidden" name="csrf" value="{{ csrf }}">
+                <button class="button" type="submit" aria-label="Vote for {{ item.title }}">Vote</button>
+                <span>{{ item.votes }} votes</span>
+            </form>
+        </article>
+    {% else %}
+        <p>No published requests on this page.</p>
+    {% endfor %}
+    {% if next_cursor %}<a href="{{ url_for('feedback.index', after=next_cursor) }}">More requests</a>{% endif %}
+</main>
+</body>
+</html>

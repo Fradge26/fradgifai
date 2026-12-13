@@ -39,8 +39,65 @@ Set `FRADGIFAI_OWNER_ADMIN_PRINCIPAL` to the exact authorised principal and `FRA
 
 - `GET /admin/` returns JSON with a `csrf_token` and a signed 15-minute owner cookie. The cookie is host-only, scoped to `/admin/`, and uses Secure, HttpOnly and SameSite=Strict. Owner responses use `Cache-Control: no-store`.
 - `POST /admin/rebuild-search` requires the trusted owner ingress, the owner cookie and the matching `X-CSRF-Token` header. It returns 200 after publishing a complete snapshot, 403 when authorisation or CSRF validation fails, and 503 when the rebuild fails or another rebuild holds the lock. The scan runs synchronously under the same non-blocking lock as the operator CLI and publishes by atomic replacement. Before exposing the route, Ops must bound rebuild request frequency and resource use for the hosted library.
-- `GET /music/album_list` remains retired with HTTP 410. The operator CLI and its scheduling continue to work independently of owner ingress. Future moderation routes can use the same admin blueprint and its authorisation and CSRF checks.
+- `GET /music/album_list` remains retired with HTTP 410. The operator CLI and its scheduling continue to work independently of owner ingress. Feedback moderation uses the same admin blueprint and its authorisation and CSRF checks.
 - HTTP rebuild outcomes emit fixed action and result fields through the `fradgifai.owner_audit` logger. Configure a dedicated restricted log destination with propagation disabled before exposing owner ingress. Keep those records separate from access logs. They contain no principal name, cookies, token values, media paths or listener activity.
+
+## Feature requests application contract
+
+`GET /feedback/` lists published requests and provides forms for submission and voting.
+`POST /feedback/requests` accepts a title up to 120 characters and a description up
+to 2,000 characters. `POST /feedback/requests/<id>/vote` adds one vote to a
+published request. Forms require a matching CSRF token and feedback cookie.
+Successful writes redirect back to the list. Invalid input returns 400, missing
+access or CSRF returns 403, an unavailable vote target returns 404, a duplicate
+returns 409, and a write limit returns 429.
+
+After validating anonymous access, the trusted listener-side WSGI adapter sets
+`fradgifai.listener_ingress` to the Python boolean `True` for the feedback
+prefix. Apply the gateway policy to the whole prefix and establish the flag
+independently of client headers. Maintain gateway request limits, including for
+invalid attempts and clients that repeatedly request fresh cookies. The feedback
+cookie is host-only, Secure, HttpOnly, SameSite=Strict and scoped to
+`/feedback/`. It expires after one hour and carries only a random feedback
+token. The application does not read the gateway cookie or record IP addresses
+or playback information for feedback.
+
+Set `FRADGIFAI_FEEDBACK_SIGNING_KEY` to an independent high-entropy secret
+shared by application workers to enable the listener routes. Rotating this key
+invalidates feedback cookies and resets duplicate matching against existing
+abuse rows. Set `FRADGIFAI_FEEDBACK_DIRECTORY` to a private persistent directory
+outside served trees. The default is `.fradgifai-state/feedback`. Workers must
+share the same local filesystem with SQLite locking and rollback journals.
+`feedback.sqlite3` stores text, moderation state and aggregate votes.
+`feedback-abuse.sqlite3` separately stores keyed fingerprints and expiry
+times. Back up the feedback records with a SQLite-consistent backup and omit
+the disposable abuse database. Schedule `flask --app flask_app.main
+prune-feedback-abuse` at least hourly so expired rows are removed during idle
+periods. Committed writes also prune expired rows.
+
+Each successful write counts for one hour. The defaults allow three submissions
+and twenty votes per feedback cookie, with deployment-wide limits of sixty
+submissions and three hundred votes. Equivalent submissions (case and whitespace
+normalised) are suppressed across browsers for one hour. A feedback cookie can
+vote once per request during its lifetime. A subsequent cookie can vote again.
+The aggregate limits constrain cookie rotation and one-person-one-vote remains
+unenforceable with anonymous access.
+
+All submissions enter the private pending queue. From the owner ingress, use
+`GET /admin/feedback` to view the queue, following `next_after` via
+`?after=<id>`. Obtain the owner cookie and CSRF token from `GET /admin/`.
+Send the cookie and `X-CSRF-Token` when posting to
+`/admin/feedback/<id>/publish`, `/admin/feedback/<id>/hide` or
+`/admin/feedback/<id>/delete`. Publish after checking the text for abuse and
+personal information, hide to remove a request from the public list and stop new
+votes, or delete to remove the record and aggregate total. Records remain until
+the owner deletes them. Deletion does not alter existing backups or unexpired
+abuse controls. Moderation logs contain fixed action and outcome fields.
+
+The owner reviews published feedback and votes when deciding what to pursue.
+For work they choose to admit, the owner creates or updates a GitHub issue
+through the trusted ticket workflow using a reviewed summary and explicit
+authorisation. Submissions and votes carry no work authority.
 
 ## Ownership and validation
 
