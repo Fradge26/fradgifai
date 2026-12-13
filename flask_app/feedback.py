@@ -50,7 +50,7 @@ def feedback_database(*, write=False):
     try:
         with transaction(current_app.config["FEEDBACK_DIRECTORY"], write=write) as db:
             yield db
-    except (OSError, ValueError, sqlite3.Error):
+    except OSError, ValueError, sqlite3.Error:
         abort(503, "Feedback is temporarily unavailable.")
 
 
