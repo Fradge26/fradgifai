@@ -434,7 +434,9 @@ def test_legacy_pagination_bookmark(feedback):
     assert f'href="{next_url}">Next page'.encode() in response.data
     assert card_ids(listener(feedback, "GET", next_url).data) == [2 * PAGE_SIZE + 2]
 
-    vote_path = re.search(rb'action="(/feedback/requests/\d+/vote\?[^"]+)"', response.data)
+    vote_path = re.search(
+        rb'action="(/feedback/requests/\d+/vote\?[^"]+)"', response.data
+    )
     assert vote_path is not None
     response = listener(
         feedback,
