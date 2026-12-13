@@ -3,7 +3,7 @@
 import sqlite3
 import time
 from contextlib import closing, contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from .paths import symlink_free
 
@@ -22,7 +22,7 @@ LIFECYCLE_COLUMNS = {
 
 
 def utc_timestamp():
-    return datetime.fromtimestamp(time.time(), timezone.utc).isoformat()
+    return datetime.fromtimestamp(time.time(), UTC).isoformat()
 
 
 def request_columns(connection):
