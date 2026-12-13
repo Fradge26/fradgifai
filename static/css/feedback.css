@@ -1,0 +1,79 @@
+.requests-page {
+    max-width: 76rem;
+    margin-inline: auto;
+    overflow-wrap: anywhere;
+}
+
+.request-tabs,
+.request-filters,
+.request-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.75rem;
+    margin-block-end: 1.25rem;
+}
+
+.request-tabs a {
+    padding: 0.4rem 0.75rem;
+    border-block-end: 2px solid transparent;
+}
+
+.request-tabs [aria-current="page"] {
+    border-color: currentColor;
+    font-weight: bold;
+}
+
+.requests-page :focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
+
+.request-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+    gap: 1rem;
+    margin-block-end: 1.25rem;
+}
+
+.request-card {
+    padding: 1rem;
+    border: 1px solid var(--bulma-border);
+    border-radius: 0.5rem;
+}
+
+.request-card:target {
+    outline: 2px solid currentColor;
+    scroll-margin-block-start: 1rem;
+}
+
+.request-text {
+    white-space: pre-wrap;
+}
+
+.request-status {
+    display: inline-block;
+    border-radius: 0.25rem;
+    padding: 0.15rem 0.5rem;
+    color: #171717;
+    font-weight: 600;
+}
+
+.request-status-pending { background: #ffd575; }
+.request-status-approved { background: #a9d4ff; }
+.request-status-implemented { background: #a8e6ac; }
+.request-status-rejected { background: #ffb2b6; }
+
+.request-error {
+    border-inline-start: 0.25rem solid #ffb2b6;
+    padding-inline-start: 0.75rem;
+}
+
+.request-submission {
+    max-width: 40rem;
+}
+
+.request-submission textarea {
+    min-width: 0;
+    resize: vertical;
+}

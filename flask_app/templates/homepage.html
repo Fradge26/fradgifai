@@ -38,9 +38,6 @@
                 </details>
             {% endfor %}
         </div>
-        {% if config.FEEDBACK_SIGNING_KEY %}
-            <p><a href="{{ url_for('feedback.index') }}">Feature requests</a></p>
-        {% endif %}
     </main>
     <script src="{{ url_for('static', filename='js/custom-navbar.js') }}"></script>
 </body>

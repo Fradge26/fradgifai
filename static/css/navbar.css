@@ -76,3 +76,14 @@
         padding-block: 0;
     }
 }
+
+.fradgifai-navbar .navbar-requests[aria-current="page"] {
+    font-weight: bold;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+}
+
+.fradgifai-navbar .navbar-requests:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+}

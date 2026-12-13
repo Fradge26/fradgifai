@@ -161,6 +161,24 @@ async function checkVideoSubtitles(page) {
     }), true);
 }
 
+async function checkRequestsNavigation(page) {
+    const availability = origin + '/feedback/availability';
+    const requestsLink = page.locator('.fradgifai-navbar').getByRole('link', { name: 'Requests' });
+
+    step('shared Requests navigation when feedback is disabled');
+    await page.route(availability, (route) => route.fulfill({ status: 503 }));
+    await Promise.all([page.waitForResponse(availability), page.goto(origin)]);
+    assert.equal(await requestsLink.count(), 0);
+    await page.unroute(availability);
+
+    step('shared Requests navigation in the static directory header');
+    await page.route(availability, (route) => route.fulfill({ status: 204 }));
+    assert.equal((await page.goto(origin + '/static/autoindex/header.html')).status(), 200);
+    await requestsLink.waitFor({ state: 'visible' });
+    assert.equal(await requestsLink.getAttribute('href'), '/feedback/');
+    await page.unroute(availability);
+}
+
 async function check() {
     browser = await chromium.launch({ headless: true });
     context = await browser.newContext({ serviceWorkers: 'block', acceptDownloads: true });
@@ -317,6 +335,7 @@ async function check() {
     assert.equal(download.suggestedFilename(), intro + '.mp3');
     assert.deepEqual(await readFile(await download.path()), bytes);
     await checkVideoSubtitles(page);
+    await checkRequestsNavigation(page);
     step('no unexpected external requests');
     assert.equal(blockedOther, 0);
     step('no uncaught JavaScript exceptions');
