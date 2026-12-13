@@ -76,41 +76,199 @@ def owner_headers(client):
     return {"X-CSRF-Token": entry.json["csrf_token"]}
 
 
-def test_feedback_moderation_and_voting(feedback):
+def test_feedback_moderation_and_voting(feedback, monkeypatch):
+    now = 100_000
+    monkeypatch.setattr("itsdangerous.timed.time.time", lambda: now)
     csrf = browser_token(feedback)
-    assert submit(feedback, csrf).status_code == 303
-    assert submit(feedback, csrf, title=" <SCRIPT>unsafe</script>").status_code == 409
-    assert b"unsafe" not in listener(feedback, "GET").data
-    assert vote(feedback, csrf).status_code == 404
-
-    rows = owner(feedback, "GET").json["requests"]
-    assert rows == [
-        {
-            "id": 1,
-            "title": "<script>unsafe</script>",
-            "description": "A request.",
-            "state": "pending",
-            "votes": 0,
-        }
-    ]
-    publish = "/admin/feedback/1/publish"
-    assert owner(feedback, "POST", publish).status_code == 403
-    headers = owner_headers(feedback)
-    assert owner(feedback, "POST", publish, headers=headers).status_code == 200
-
-    page = listener(feedback, "GET").data
+    submission = submit(feedback, csrf)
+    assert submission.status_code == 303
+    page = listener(feedback, "GET", submission.location).data
+    assert b"published with Pending status" in page
+    assert b"Status: Pending" in page
     assert b"&lt;script&gt;unsafe&lt;/script&gt;" in page
     assert b"<script>unsafe</script>" not in page
+    assert b"Submitted" in page
+    assert submit(feedback, csrf, title=" <SCRIPT>unsafe</script>").status_code == 409
     assert vote(feedback, csrf).status_code == 303
     assert vote(feedback, csrf).status_code == 409
-    assert b"1 votes" in listener(feedback, "GET").data
 
-    for action in ("hide", "delete"):
-        route = f"/admin/feedback/1/{action}"
-        assert owner(feedback, "POST", route, headers=headers).status_code == 200
-        assert b"unsafe" not in listener(feedback, "GET").data
-        assert vote(feedback, csrf).status_code == 404
+    route = "/admin/feedback/1"
+    response = owner(feedback, "PATCH", route, json={"status": "approved"})
+    assert response.status_code == 403
+    headers = owner_headers(feedback)
+    assert (
+        feedback.patch(
+            route,
+            base_url=OWNER_URL,
+            environ_overrides=LISTENER,
+            headers=headers,
+            json={"status": "approved"},
+        ).status_code
+        == 403
+    )
+
+    def update(**fields):
+        response = owner(feedback, "PATCH", route, headers=headers, json=fields)
+        assert response.status_code == 200
+        return owner(feedback, "GET").json["requests"][0]
+
+    pending = owner(feedback, "GET").json["requests"][0]
+    assert pending["submitted_at"] == "1970-01-02T03:46:40+00:00"
+    assert pending["completed_at"] is None
+    assert update(status="approved")["github_issue"] is None
+    update(github_issue=123, owner_response="<b>Owner text</b>")
+    page = listener(feedback, "GET").data
+    assert b"Status: Approved" in page
+    assert b'href="https://github.com/Fradge26/fradgifai/issues/123">#123</a>' in page
+    assert b"Owner response" in page and b"&lt;b&gt;Owner text&lt;/b&gt;" in page
+
+    second_browser = main.app.test_client()
+    second_token = browser_token(second_browser)
+    assert vote(second_browser, second_token).status_code == 303
+    rejected = update(status="rejected")
+    page = listener(feedback, "GET").data
+    assert b"Status: Rejected" in page and b"2 votes" in page
+    assert b"Owner text" in page and b"#123" not in page
+    assert b"/requests/1/vote" not in page
+    assert vote(feedback, csrf).status_code == 404
+    assert rejected["votes"] == 2
+
+    now += 1
+    implemented = update(status="implemented")
+    assert implemented["completed_at"] == "1970-01-02T03:46:41+00:00"
+    page = listener(feedback, "GET").data
+    assert b"Status: Implemented" in page and b"Completed" in page and b"#123" in page
+    assert b"/requests/1/vote" not in page
+    assert vote(feedback, csrf).status_code == 404
+
+    moderation = owner(feedback, "POST", route + "/hide", headers=headers)
+    assert moderation.status_code == 200
+    assert b"unsafe" not in listener(feedback, "GET").data
+    denied = vote(feedback, csrf)
+    assert denied.status_code == 404 and b"unsafe" not in denied.data
+    moderation = owner(feedback, "POST", route + "/publish", headers=headers)
+    assert moderation.status_code == 200
+    assert owner(feedback, "GET").json["requests"][0] == implemented
+
+    now += 1
+    edited = update(owner_response=None, github_issue=None)
+    assert edited["completed_at"] == implemented["completed_at"]
+    assert edited["owner_response"] is None and edited["github_issue"] is None
+    page = listener(feedback, "GET").data
+    assert b"Owner response" not in page and b"#123" not in page
+    reopened = update(status="pending")
+    assert reopened["completed_at"] is None
+    assert b"Completed" not in listener(feedback, "GET").data
+    finished = update(status="implemented")
+    assert finished["completed_at"] == "1970-01-02T03:46:42+00:00"
+    assert finished["submitted_at"] == pending["submitted_at"]
+    assert finished["votes"] == 2
+    moderation = owner(feedback, "POST", route + "/delete", headers=headers)
+    assert moderation.status_code == 200
     assert owner(feedback, "GET").json["requests"] == []
+    assert vote(feedback, csrf).status_code == 404
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"status": "published"},
+        {"state": "pending"},
+        {"votes": 99},
+        {"owner_response": 1},
+        {"owner_response": "a" * 2001},
+        {"owner_response": "bad\x00text"},
+        {"github_issue": "https://example.test/123"},
+        {"github_issue": "123"},
+        {"github_issue": True},
+        {"github_issue": 1.5},
+        {"github_issue": -1},
+        {"github_issue": 0},
+        {"github_issue": 2**63},
+    ],
+)
+def test_invalid_owner_updates_leave_request_unchanged(feedback, fields):
+    assert submit(feedback, browser_token(feedback)).status_code == 303
+    before = owner(feedback, "GET").json
+    response = owner(
+        feedback,
+        "PATCH",
+        "/admin/feedback/1",
+        headers=owner_headers(feedback),
+        json=fields,
+    )
+    assert response.status_code == 400
+    assert owner(feedback, "GET").json == before
+
+
+def test_migrate_legacy_feedback(feedback):
+    from flask_app.feedback_store import migrate_requests
+
+    directory = main.app.config["FEEDBACK_DIRECTORY"]
+    directory.mkdir()
+    with closing(sqlite3.connect(directory / "feedback.sqlite3")) as db, db:
+        db.execute("""
+            CREATE TABLE requests (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                description TEXT NOT NULL,
+                state TEXT NOT NULL DEFAULT 'pending',
+                votes INTEGER NOT NULL DEFAULT 0
+            )
+        """)
+        rows = [
+            (1, "Old public request", "old description", "published", 7),
+            (2, "Old unreviewed request", "private description", "pending", 0),
+            (3, "Old hidden request", "hidden description", "hidden", 2),
+            (4, "Old deleted request", "deleted description", "published", 3),
+        ]
+        db.executemany("INSERT INTO requests VALUES (?, ?, ?, ?, ?)", rows)
+        db.execute("DELETE FROM requests WHERE id = 4")
+
+    page = listener(feedback, "GET").data
+    assert b"Old public request" in page and b"Status: Pending" in page
+    assert b"7 votes" in page and b"Submitted" not in page
+    for private in rows[1:]:
+        assert private[1].encode() not in page
+        assert private[2].encode() not in page
+    migrated = owner(feedback, "GET").json["requests"]
+    assert [
+        tuple(item[key] for key in ("id", "title", "description", "state", "votes"))
+        for item in migrated
+    ] == rows[:3]
+    assert all(item["status"] == "pending" for item in migrated)
+    assert all(
+        item["submitted_at"] is None and item["completed_at"] is None
+        for item in migrated
+    )
+
+    with closing(sqlite3.connect(directory / "feedback.sqlite3")) as db, db:
+        db.row_factory = sqlite3.Row
+        db.execute("BEGIN IMMEDIATE")
+        migrate_requests(db)
+    assert owner(feedback, "GET").json["requests"] == migrated
+    csrf = browser_token(feedback)
+    for request_id in (2, 3, 4):
+        response = listener(
+            feedback,
+            "POST",
+            f"/feedback/requests/{request_id}/vote",
+            data={"csrf": csrf},
+        )
+        assert response.status_code == 404
+    assert submit(feedback, csrf, title="New request").status_code == 303
+    assert owner(feedback, "GET").json["requests"][-1]["id"] == 5
+
+    headers = owner_headers(feedback)
+    response = owner(
+        feedback,
+        "PATCH",
+        "/admin/feedback/2",
+        headers=headers,
+        json={"state": "published"},
+    )
+    assert response.status_code == 200
+    assert b"Old unreviewed request" in listener(feedback, "GET").data
 
 
 def test_feedback_boundaries_and_validation(feedback):
@@ -168,15 +326,6 @@ def test_vote_window_and_aggregate_limit(feedback, monkeypatch):
     monkeypatch.setitem(LIMITS, "vote", (20, 1))
     csrf = browser_token(feedback)
     assert submit(feedback, csrf).status_code == 303
-    assert (
-        owner(
-            feedback,
-            "POST",
-            "/admin/feedback/1/publish",
-            headers=owner_headers(feedback),
-        ).status_code
-        == 200
-    )
     assert vote(feedback, csrf).status_code == 303
     second_browser = main.app.test_client()
     assert vote(second_browser, browser_token(second_browser)).status_code == 429

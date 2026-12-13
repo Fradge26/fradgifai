@@ -3,12 +3,47 @@
 import sqlite3
 import time
 from contextlib import closing, contextmanager
+from datetime import datetime, timezone
 
 from .paths import symlink_free
 
 PAGE_SIZE = 50
 WINDOW = 3600
 LIMITS = {"submit": (3, 60), "vote": (20, 300)}
+STATUSES = ("pending", "approved", "rejected", "implemented")
+VOTABLE_STATUSES = ("pending", "approved")
+LIFECYCLE_COLUMNS = {
+    "status": "TEXT NOT NULL DEFAULT 'pending'",
+    "submitted_at": "TEXT",
+    "completed_at": "TEXT",
+    "owner_response": "TEXT",
+    "github_issue": "INTEGER",
+}
+
+
+def utc_timestamp():
+    return datetime.fromtimestamp(time.time(), timezone.utc).isoformat()
+
+
+def request_columns(connection):
+    columns = connection.execute("PRAGMA main.table_info(requests)")
+    return {row["name"] for row in columns}
+
+
+def migrate_requests(connection):
+    connection.execute("""
+        CREATE TABLE IF NOT EXISTS requests (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            description TEXT NOT NULL,
+            state TEXT NOT NULL DEFAULT 'pending',
+            votes INTEGER NOT NULL DEFAULT 0
+        )
+    """)
+    columns = request_columns(connection)
+    for name, definition in LIFECYCLE_COLUMNS.items():
+        if name not in columns:
+            connection.execute(f"ALTER TABLE requests ADD COLUMN {name} {definition}")
 
 
 @contextmanager
@@ -30,17 +65,14 @@ def transaction(directory, *, write=False):
                 if mode != "delete":
                     raise ValueError("Feedback databases require DELETE journal mode")
             connection.execute("PRAGMA abuse.secure_delete = ON")
+        # Serialize schema creation and upgrades, including on first read.
+        needs_migration = not LIFECYCLE_COLUMNS.keys() <= request_columns(connection)
         with connection:
-            connection.execute("BEGIN IMMEDIATE" if write else "BEGIN")
-            connection.execute("""
-                CREATE TABLE IF NOT EXISTS requests (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    title TEXT NOT NULL,
-                    description TEXT NOT NULL,
-                    state TEXT NOT NULL DEFAULT 'pending',
-                    votes INTEGER NOT NULL DEFAULT 0
-                )
-            """)
+            connection.execute(
+                "BEGIN IMMEDIATE" if write or needs_migration else "BEGIN"
+            )
+            if needs_migration:
+                migrate_requests(connection)
             if write:
                 connection.execute("""
                     CREATE TABLE IF NOT EXISTS abuse.writes (
@@ -61,7 +93,8 @@ def prune(connection, now):
 def list_requests(connection, after, *, public):
     return connection.execute(
         """
-        SELECT id, title, description, state, votes FROM requests
+        SELECT id, title, description, state, votes, status, submitted_at,
+               completed_at, owner_response, github_issue FROM requests
         WHERE id > ? AND (NOT ? OR state = 'published')
         ORDER BY id LIMIT ?
         """,

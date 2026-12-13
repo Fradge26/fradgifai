@@ -22,7 +22,15 @@ from flask import (
 )
 from itsdangerous import BadData, URLSafeTimedSerializer
 
-from .feedback_store import PAGE_SIZE, WINDOW, list_requests, record_write, transaction
+from .feedback_store import (
+    PAGE_SIZE,
+    VOTABLE_STATUSES,
+    WINDOW,
+    list_requests,
+    record_write,
+    transaction,
+    utc_timestamp,
+)
 from .paths import FEEDBACK_DIRECTORY
 
 feedback_bp = Blueprint("feedback", __name__, url_prefix="/feedback")
@@ -112,6 +120,7 @@ def index():
             csrf=token,
             submitted=request.args.get("result") == "submitted",
             voted=request.args.get("result") == "voted",
+            votable_statuses=VOTABLE_STATUSES,
             title_limit=TITLE_LIMIT,
             description_limit=DESCRIPTION_LIMIT,
         )
@@ -164,8 +173,11 @@ def submit():
     with feedback_database(write=True) as db:
         accept_write(db, "submit", fingerprint)
         db.execute(
-            "INSERT INTO requests (title, description) VALUES (?, ?)",
-            (title, description),
+            """
+            INSERT INTO requests (title, description, state, submitted_at)
+            VALUES (?, ?, 'published', ?)
+            """,
+            (title, description, utc_timestamp()),
         )
     return redirect(url_for(".index", result="submitted"), code=303)
 
@@ -177,9 +189,11 @@ def vote(request_id):
     if request_id > MAX_ID:
         abort(404)
     with feedback_database(write=True) as db:
-        if not db.execute(
-            "SELECT 1 FROM requests WHERE id = ? AND state = 'published'", (request_id,)
-        ).fetchone():
+        item = db.execute(
+            "SELECT status FROM requests WHERE id = ? AND state = 'published'",
+            (request_id,),
+        ).fetchone()
+        if item is None or item["status"] not in VOTABLE_STATUSES:
             abort(404)
         accept_write(db, "vote", digest("vote", f"{request_id}:{g.feedback_token}"))
         db.execute("UPDATE requests SET votes = votes + 1 WHERE id = ?", (request_id,))
