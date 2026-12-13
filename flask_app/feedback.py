@@ -112,6 +112,10 @@ def number_arg(name, default, minimum=0, maximum=MAX_ID):
     return value
 
 
+def page_cursor():
+    return number_arg("after", 0)
+
+
 def listing_options():
     status = request.args.get("status", "all")
     sort = request.args.get("sort", "newest")
@@ -156,7 +160,7 @@ def availability():
 def index():
     options = listing_options()
     focus = number_arg("focus", None, minimum=1)
-    after = number_arg("after", 0)
+    after = page_cursor()
     with feedback_database() as db:
         rows, options["page"] = public_request_page(
             db, **options, focus=focus, after=after
@@ -264,7 +268,7 @@ def submit():
 @feedback_bp.post("/requests/<int:request_id>/vote")
 def vote(request_id):
     options = listing_options()
-    after = number_arg("after", 0)
+    after = page_cursor()
     if request_id > MAX_ID:
         abort(404)
     with feedback_database(write=True) as db:
