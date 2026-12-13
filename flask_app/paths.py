@@ -34,6 +34,14 @@ SEARCH_INDEX_PATH = (
     .expanduser()
     .absolute()
 )
+FEEDBACK_DIRECTORY = (
+    Path(
+        os.environ.get("FRADGIFAI_FEEDBACK_DIRECTORY")
+        or APP_ROOT / ".fradgifai-state/feedback"
+    )
+    .expanduser()
+    .absolute()
+)
 DEFAULT_ALBUMS_JSON_PATH = STATIC_DIR / "json" / "albums.json"
 catalog_override = os.environ.get("FRADGIFAI_CATALOG_PATH")
 ALBUMS_JSON_PATH = (
