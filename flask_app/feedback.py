@@ -29,6 +29,7 @@ from .feedback_store import (
     VOTABLE_STATUSES,
     WINDOW,
     has_public_requests,
+    list_requests,
     public_request_page,
     record_write,
     transaction,
@@ -161,10 +162,18 @@ def index():
     options = listing_options()
     focus = number_arg("focus", None, minimum=1)
     after = page_cursor()
+    # Old links use ascending ID cursors. Filter and sort forms start a numbered list.
+    legacy_bookmark = (
+        after > 0
+        and focus is None
+        and options == {"status": "all", "sort": "newest", "page": 1}
+    )
     with feedback_database() as db:
-        rows, options["page"] = public_request_page(
-            db, **options, focus=focus, after=after
-        )
+        if legacy_bookmark:
+            rows = list_requests(db, after, public=True)
+            options["after"] = after
+        else:
+            rows, options["page"] = public_request_page(db, **options, focus=focus)
         filter_empty = (
             rows == [] and options["status"] != "all" and has_public_requests(db)
         )

@@ -406,6 +406,48 @@ def test_feedback_availability(feedback, monkeypatch):
     assert b">Feature requests</a>" not in feedback.get("/").data
 
 
+def card_ids(page):
+    pattern = rb'<article class="request-card" id="request-(\d+)"'
+    return [int(i) for i in re.findall(pattern, page)]
+
+
+def test_legacy_pagination_bookmark(feedback):
+    token = browser_token(feedback)
+    with transaction(main.app.config["FEEDBACK_DIRECTORY"], write=True) as db:
+        db.executemany(
+            """
+            INSERT INTO requests (id, title, description, state)
+            VALUES (?, 'Request', 'Description', ?)
+            """,
+            [(i, "published") for i in range(1, 2 * PAGE_SIZE + 1)]
+            + [(2 * PAGE_SIZE + 1, "hidden"), (2 * PAGE_SIZE + 2, "published")],
+        )
+
+    # The base application used the last ID on its ascending first page.
+    bookmark = f"/feedback/?after={PAGE_SIZE}"
+    expected_ids = list(range(PAGE_SIZE + 1, 2 * PAGE_SIZE + 1))
+    response = listener(feedback, "GET", bookmark)
+    assert response.status_code == 200
+    assert card_ids(response.data) == expected_ids
+
+    next_url = f"/feedback/?after={2 * PAGE_SIZE}"
+    assert f'href="{next_url}">Next page'.encode() in response.data
+    assert card_ids(listener(feedback, "GET", next_url).data) == [2 * PAGE_SIZE + 2]
+
+    vote_path = re.search(rb'action="(/feedback/requests/\d+/vote\?[^"]+)"', response.data)
+    assert vote_path is not None
+    response = listener(
+        feedback,
+        "POST",
+        vote_path[1].decode().replace("&amp;", "&"),
+        data={"csrf": token},
+    )
+    assert response.status_code == 303
+    result = listener(feedback, "GET", response.location)
+    assert card_ids(result.data) == expected_ids
+    assert b"Your vote was recorded." in result.data
+
+
 def test_filter_order_and_pagination(feedback):
     token = browser_token(feedback)
     with transaction(main.app.config["FEEDBACK_DIRECTORY"], write=True) as db:
@@ -428,10 +470,6 @@ def test_filter_order_and_pagination(feedback):
         )
         db.execute("DELETE FROM requests WHERE id = 94")
 
-    def card_ids(page):
-        pattern = rb'<article class="request-card" id="request-(\d+)"'
-        return [int(i) for i in re.findall(pattern, page)]
-
     listing = "/feedback/?status=approved&sort=votes"
     first = listener(feedback, "GET", listing).data
     assert card_ids(first) == [90, *range(PAGE_SIZE + 1, 2, -1)]
@@ -440,8 +478,6 @@ def test_filter_order_and_pagination(feedback):
     second = listener(feedback, "GET", listing + "&page=2").data
     assert card_ids(second) == [2, 1, 91]
     assert b"Previous page" in second and b"Next page" not in second
-    legacy = listener(feedback, "GET", listing + f"&after={PAGE_SIZE}").data
-    assert card_ids(legacy) == card_ids(second)
     newest = listener(feedback, "GET", "/feedback/?status=approved").data
     assert card_ids(newest)[:3] == [91, 90, PAGE_SIZE + 1]
     assert card_ids(listener(feedback, "GET", "/feedback/?focus=1").data)[-1] == 1

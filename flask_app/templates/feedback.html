@@ -102,14 +102,20 @@
                 {% endif %}
             </article>
             {% else %}
-                {% if filter_empty %}
+                {% if options.after %}
+                    <p>No more feature requests. <a href="{{ url_for('feedback.index') }}">View all feature requests</a>.</p>
+                {% elif filter_empty %}
                     <p>No feature requests match this status. <a href="{{ url_for('feedback.index', sort=options.sort) }}">Clear the status filter</a>.</p>
                 {% else %}
                     <p>No feature requests yet. <a href="{{ url_for('feedback.new') }}">Submit the first feature request</a>.</p>
                 {% endif %}
             {% endfor %}
         </div>
-        {% if options.page > 1 or has_next %}
+        {% if options.after and has_next %}
+        <nav class="request-pagination" aria-label="Feature request pages">
+            <a href="{{ url_for('feedback.index', after=requests[-1].id) }}">Next page</a>
+        </nav>
+        {% elif options.page > 1 or has_next %}
         <nav class="request-pagination" aria-label="Feature request pages">
             {% if options.page > 1 %}
                 <a href="{{ url_for('feedback.index', status=options.status, sort=options.sort, page=options.page - 1) }}">Previous page</a>

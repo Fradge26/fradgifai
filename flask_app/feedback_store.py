@@ -109,7 +109,7 @@ def has_public_requests(connection):
     return row is not None
 
 
-def public_request_page(connection, status, sort, page, *, focus=None, after=0):
+def public_request_page(connection, status, sort, page, *, focus=None):
     visible = "state = 'published' AND (? = 'all' OR status = ?)"
     filters = (status, status)
     order = "submitted_at DESC, id DESC"
@@ -129,14 +129,6 @@ def public_request_page(connection, status, sort, page, *, focus=None, after=0):
         if position is None:
             return None, page
         page = (position["position"] - 1) // PAGE_SIZE + 1
-    elif after:
-        # Map older ID cursor bookmarks onto the numbered result pages.
-        preceding = connection.execute(
-            f"SELECT COUNT(*) FROM requests WHERE {visible} AND id <= ?",
-            (*filters, after),
-        ).fetchone()[0]
-        page = preceding // PAGE_SIZE + 1
-
     rows = connection.execute(
         f"""
         SELECT id, title, description, votes, status, submitted_at,
