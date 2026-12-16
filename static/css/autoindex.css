@@ -48,7 +48,7 @@ body {
     display: none;
 }
 
-#indexlist .indexcolname {
+#indexlist .indexcolname, #indexlist .indexcolname a {
     overflow-wrap: anywhere;
 }
 
