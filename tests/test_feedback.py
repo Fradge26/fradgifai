@@ -27,7 +27,7 @@ def feedback(backend, monkeypatch, tmp_path):
     return backend
 
 
-def listener(client, method, route="/feedback/", **kwargs):
+def listener(client, method, route="/requests/", **kwargs):
     return client.open(
         route,
         method=method,
@@ -37,19 +37,19 @@ def listener(client, method, route="/feedback/", **kwargs):
     )
 
 
-def owner(client, method, route="/admin/feedback", **kwargs):
+def owner(client, method, route="/admin/requests", **kwargs):
     return client.open(
         route, method=method, base_url=OWNER_URL, environ_overrides=OWNER, **kwargs
     )
 
 
 def browser_token(client):
-    response = listener(client, "GET", "/feedback/new")
+    response = listener(client, "GET", "/requests/new")
     assert response.status_code == 200
     assert "no-store" in response.headers["Cache-Control"]
     cookie = response.headers.get("Set-Cookie")
     if cookie:
-        for flag in ("Secure", "HttpOnly", "SameSite=Strict", "Path=/feedback/"):
+        for flag in ("Secure", "HttpOnly", "SameSite=Strict", "Path=/requests/"):
             assert flag in cookie
     return re.search(rb'name="csrf" value="([^"]+)"', response.data)[1].decode()
 
@@ -58,7 +58,7 @@ def submit(client, token, title="<script>unsafe</script>", description="A reques
     return listener(
         client,
         "POST",
-        "/feedback/requests",
+        "/requests/",
         data={"csrf": token, "title": title, "description": description},
     )
 
@@ -67,7 +67,7 @@ def vote(client, token):
     return listener(
         client,
         "POST",
-        "/feedback/requests/1/vote",
+        "/requests/1/vote",
         data={"csrf": token},
     )
 
@@ -84,7 +84,7 @@ def test_feedback_moderation_and_voting(feedback, monkeypatch):
     submission = submit(feedback, csrf)
     assert submission.status_code == 303
     destination = urlsplit(submission.location)
-    assert destination.path == "/feedback/"
+    assert destination.path == "/requests/"
     assert parse_qs(destination.query) == {"result": ["submitted"], "focus": ["1"]}
     assert destination.fragment == "request-1"
     page = listener(feedback, "GET", submission.location).data
@@ -98,7 +98,7 @@ def test_feedback_moderation_and_voting(feedback, monkeypatch):
     assert vote(feedback, csrf).status_code == 303
     assert vote(feedback, csrf).status_code == 409
 
-    route = "/admin/feedback/1"
+    route = "/admin/requests/1"
     response = owner(feedback, "PATCH", route, json={"status": "approved"})
     assert response.status_code == 403
     headers = owner_headers(feedback)
@@ -199,7 +199,7 @@ def test_invalid_owner_updates_leave_request_unchanged(feedback, fields):
     response = owner(
         feedback,
         "PATCH",
-        "/admin/feedback/1",
+        "/admin/requests/1",
         headers=owner_headers(feedback),
         json=fields,
     )
@@ -258,7 +258,7 @@ def test_migrate_legacy_feedback(feedback):
         response = listener(
             feedback,
             "POST",
-            f"/feedback/requests/{request_id}/vote",
+            f"/requests/{request_id}/vote",
             data={"csrf": csrf},
         )
         assert response.status_code == 404
@@ -269,7 +269,7 @@ def test_migrate_legacy_feedback(feedback):
     response = owner(
         feedback,
         "PATCH",
-        "/admin/feedback/2",
+        "/admin/requests/2",
         headers=headers,
         json={"state": "published"},
     )
@@ -280,13 +280,13 @@ def test_migrate_legacy_feedback(feedback):
 def test_feedback_boundaries_and_validation(feedback):
     assert (
         feedback.get(
-            "/feedback/",
+            "/requests/",
             headers={"Fradgifai-Listener-Ingress": "true"},
             environ_overrides=OWNER,
         ).status_code
         == 403
     )
-    admin = feedback.get("/admin/feedback", environ_overrides=LISTENER)
+    admin = feedback.get("/admin/requests", environ_overrides=LISTENER)
     assert admin.status_code == 403
     csrf = browser_token(feedback)
     assert submit(feedback, "").status_code == 403
@@ -345,13 +345,13 @@ def test_vote_window_and_aggregate_limit(feedback, monkeypatch):
 def test_tampered_cookie_cannot_write(feedback):
     csrf = browser_token(feedback)
     cookie = feedback.get_cookie(
-        COOKIE_NAME, domain="listener.example.test", path="/feedback/"
+        COOKIE_NAME, domain="listener.example.test", path="/requests/"
     )
     feedback.set_cookie(
         COOKIE_NAME,
         cookie.value + "!",
         domain="listener.example.test",
-        path="/feedback/",
+        path="/requests/",
     )
     assert submit(feedback, csrf).status_code == 403
 
@@ -359,10 +359,10 @@ def test_tampered_cookie_cannot_write(feedback):
 @pytest.mark.parametrize(
     ("path", "section", "view"),
     [
-        ("/feedback/", "Features", "Existing"),
-        ("/feedback/new", "Features", "New"),
-        ("/feedback/content/", "Content", "Existing"),
-        ("/feedback/content/new", "Content", "New"),
+        ("/requests/", "Features", "Existing"),
+        ("/requests/new", "Features", "New"),
+        ("/requests/content/", "Content", "Existing"),
+        ("/requests/content/new", "Content", "New"),
     ],
 )
 def test_requests_navigation(feedback, path, section, view):
@@ -376,8 +376,8 @@ def test_requests_navigation(feedback, path, section, view):
     assert f'aria-current="page">{view}</a>'.encode() in page
     assert page.count(b'aria-current="page"') == 2
     if section == "Content":
-        assert b"Content requests are not available yet." in page
-        assert b"<form" not in page and b"Feature requests" not in page
+        assert b"Content requests are not available yet." not in page
+        assert b"<form" in page and b"Feature requests" not in page
     elif view == "New":
         assert b'for="title"' in page and b'for="description"' in page
         assert b"Leave out personal information." in page
@@ -387,7 +387,7 @@ def test_requests_navigation(feedback, path, section, view):
 
 
 def test_feedback_availability(feedback, monkeypatch):
-    path = "/feedback/availability"
+    path = "/requests/availability"
     response = listener(feedback, "GET", path)
     assert response.status_code == 204
     assert "no-store" in response.headers["Cache-Control"]
@@ -396,11 +396,11 @@ def test_feedback_availability(feedback, monkeypatch):
 
     monkeypatch.setitem(main.app.config, "FEEDBACK_SIGNING_KEY", None)
     for path in (
-        "/feedback/availability",
-        "/feedback/",
-        "/feedback/new",
-        "/feedback/content/",
-        "/feedback/content/new",
+        "/requests/availability",
+        "/requests/",
+        "/requests/new",
+        "/requests/content/",
+        "/requests/content/new",
     ):
         assert listener(feedback, "GET", path).status_code == 503
     assert b">Feature requests</a>" not in feedback.get("/").data
@@ -424,19 +424,17 @@ def test_legacy_pagination_bookmark(feedback):
         )
 
     # The base application used the last ID on its ascending first page.
-    bookmark = f"/feedback/?after={PAGE_SIZE}"
+    bookmark = f"/requests/?after={PAGE_SIZE}"
     expected_ids = list(range(PAGE_SIZE + 1, 2 * PAGE_SIZE + 1))
     response = listener(feedback, "GET", bookmark)
     assert response.status_code == 200
     assert card_ids(response.data) == expected_ids
 
-    next_url = f"/feedback/?after={2 * PAGE_SIZE}"
+    next_url = f"/requests/?after={2 * PAGE_SIZE}"
     assert f'href="{next_url}">Next page'.encode() in response.data
     assert card_ids(listener(feedback, "GET", next_url).data) == [2 * PAGE_SIZE + 2]
 
-    vote_path = re.search(
-        rb'action="(/feedback/requests/\d+/vote\?[^"]+)"', response.data
-    )
+    vote_path = re.search(rb'action="(/requests/\d+/vote\?[^"]+)"', response.data)
     assert vote_path is not None
     response = listener(
         feedback,
@@ -472,28 +470,28 @@ def test_filter_order_and_pagination(feedback):
         )
         db.execute("DELETE FROM requests WHERE id = 94")
 
-    listing = "/feedback/?status=approved&sort=votes"
+    listing = "/requests/?status=approved&sort=votes"
     first = listener(feedback, "GET", listing).data
     assert card_ids(first) == [90, *range(PAGE_SIZE + 1, 2, -1)]
-    assert b"/feedback/?status=approved&amp;sort=votes&amp;page=2" in first
+    assert b"/requests/?status=approved&amp;sort=votes&amp;page=2" in first
     assert b"Private example" not in first and b"Deleted example" not in first
     second = listener(feedback, "GET", listing + "&page=2").data
     assert card_ids(second) == [2, 1, 91]
     assert b"Previous page" in second and b"Next page" not in second
-    newest = listener(feedback, "GET", "/feedback/?status=approved").data
+    newest = listener(feedback, "GET", "/requests/?status=approved").data
     assert card_ids(newest)[:3] == [91, 90, PAGE_SIZE + 1]
-    assert card_ids(listener(feedback, "GET", "/feedback/?focus=1").data)[-1] == 1
+    assert card_ids(listener(feedback, "GET", "/requests/?focus=1").data)[-1] == 1
     for request_id in (93, 94):
-        response = listener(feedback, "GET", f"/feedback/?focus={request_id}")
+        response = listener(feedback, "GET", f"/requests/?focus={request_id}")
         assert response.status_code == 404
 
-    no_matches = listener(feedback, "GET", "/feedback/?status=rejected&sort=votes").data
+    no_matches = listener(feedback, "GET", "/requests/?status=rejected&sort=votes").data
     assert b"No feature requests match this status." in no_matches
-    assert b'href="/feedback/?sort=votes">Clear the status filter' in no_matches
+    assert b'href="/requests/?sort=votes">Clear the status filter' in no_matches
     response = listener(
         feedback,
         "POST",
-        "/feedback/requests/1/vote?status=approved&sort=votes&page=2",
+        "/requests/1/vote?status=approved&sort=votes&page=2",
         data={"csrf": token},
     )
     assert response.status_code == 303
@@ -532,3 +530,152 @@ def test_submission_errors_keep_input(feedback):
     assert limited.status_code == 429
     assert b"Try again later." in limited.data
     assert b'value="Fourth request"' in limited.data
+
+
+@pytest.mark.parametrize(
+    "suffix", ["", "new", "availability", "content/", "content/new"]
+)
+def test_old_links(feedback, suffix):
+    path = suffix + "?page=2&sort=votes"
+    response = listener(feedback, "GET", "/feedback/" + path)
+    assert response.location == "/requests/" + path
+    assert response.cache_control.no_store
+
+
+def send_content(client, token, category, **fields):
+    return listener(
+        client,
+        "POST",
+        "/requests/content/",
+        data=dict(csrf=token, category=category, title="Test piece", **fields),
+    )
+
+
+@pytest.mark.parametrize(
+    ("category", "fields"),
+    [
+        ("film", {"year": "2022", "imdb": "https://www.imdb.com/title/tt123/"}),
+        ("tv", {}),
+        ("tv", {"season": "2"}),
+        ("tv", {"season": "2", "episode": "3"}),
+        ("music", {"artist": "Singer", "discogs": "https://discogs.com/release/123"}),
+        ("sheet_music", {}),
+        ("sheet_music", {"instrument": "Piano", "composer": "Composer"}),
+    ],
+)
+def test_content(feedback, category, fields):
+    token = browser_token(feedback)
+    result = send_content(feedback, token, category, **fields)
+    assert result.status_code == 303
+    assert result.location.startswith("/requests/content/")
+    page = listener(feedback, "GET", result.location).data
+    assert b"Test piece" in page
+    for value in fields.values():
+        assert value.encode() in page
+    assert b"Test piece" not in listener(feedback, "GET").data
+    assert send_content(feedback, token, category, **fields).status_code == 409
+    assert vote(feedback, token).location.startswith("/requests/content/")
+    assert (
+        b"1 vote"
+        in listener(
+            feedback,
+            "GET",
+            f"/requests/content/?q=piece&category={category}&sort=votes",
+        ).data
+    )
+    assert (
+        b"Test piece"
+        not in listener(feedback, "GET", "/requests/content/?status=approved").data
+    )
+
+
+@pytest.mark.parametrize(
+    ("category", "fields"),
+    [
+        ("tv", {"episode": "1"}),
+        ("music", {}),
+        ("film", {"year": "bad"}),
+        ("film", {"imdb": "https://imdb.com.example.org/"}),
+        ("music", {"artist": "Test", "discogs": "https://discogs.com@evil.example/"}),
+        ("tv", {"thetvdb": "javascript:alert(1)"}),
+        ("sheet_music", {"musescore": "https://imdb.com/"}),
+    ],
+)
+def test_invalid_content(feedback, category, fields):
+    response = send_content(feedback, browser_token(feedback), category, **fields)
+    assert response.status_code == 400
+    assert b"Test piece" in response.data
+    assert not owner(feedback, "GET").json["requests"]
+
+
+def test_manage_requests(feedback):
+    path = "/admin/requests/manage"
+    assert listener(feedback, "GET", path).status_code == 403
+    token = browser_token(feedback)
+    send_content(feedback, token, "sheet_music", composer="Example")
+    submit(feedback, token, title="Feature title")
+    page = owner(feedback, "GET", path)
+    assert page.cache_control.no_store
+    assert b"Mark Fulfilled" in page.data and b"Mark Implemented" in page.data
+    assert page.data.count(b'name="github_issue"') == 1
+    filtered = owner(
+        feedback, "GET", path + "?category=sheet_music&q=example&sort=votes"
+    )
+    assert b"Test piece" in filtered.data and b"Feature title" not in filtered.data
+    headers = owner_headers(feedback)
+    route = "/admin/requests/1"
+    for url, fields in [
+        (route, {"github_issue": 1}),
+        (route, {"status": "implemented"}),
+        ("/admin/requests/2", {"status": "fulfilled"}),
+    ]:
+        assert (
+            owner(feedback, "PATCH", url, headers=headers, json=fields).status_code
+            == 400
+        )
+
+    def change(status):
+        response = owner(
+            feedback,
+            "PATCH",
+            route,
+            headers=headers,
+            json={"status": status, "owner_response": "<public>"},
+        )
+        assert response.status_code == 200
+        return owner(feedback, "GET").json["requests"][0]
+
+    assert change("fulfilled")["completed_at"]
+    assert vote(feedback, token).status_code == 404
+    assert b"&lt;public&gt;" in listener(feedback, "GET", "/requests/content/").data
+    assert not change("pending")["completed_at"]
+    for action, visible in [("hide", False), ("publish", True), ("delete", False)]:
+        assert (
+            owner(feedback, "POST", route + "/" + action, headers=headers).status_code
+            == 200
+        )
+        assert (
+            b"Test piece" in listener(feedback, "GET", "/requests/content/").data
+        ) == visible
+        if action == "hide":
+            assert b"Test piece" in owner(feedback, "GET", path + "?state=hidden").data
+
+
+def test_content_pages_and_vote_feedback(feedback):
+    token = browser_token(feedback)
+    with transaction(main.app.config["FEEDBACK_DIRECTORY"], write=True) as db:
+        db.executemany(
+            "INSERT INTO requests(title,description,state,category) VALUES (?, '', 'published','film')",
+            [(f"Film {i}",) for i in range(PAGE_SIZE + 1)],
+        )
+    path = "/requests/content/?category=film&q=film&sort=votes"
+    page = listener(feedback, "GET", path)
+    assert len(card_ids(page.data)) == PAGE_SIZE
+    assert b"page=2" in page.data and b"q=film" in page.data
+    assert card_ids(listener(feedback, "GET", path + "&page=2").data) == [1]
+    assert vote(feedback, token).status_code == 303
+    duplicate = vote(feedback, token)
+    assert duplicate.status_code == 409
+    assert (
+        b"already voted" in duplicate.data and b"/requests/content/" in duplicate.data
+    )
