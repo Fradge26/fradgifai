@@ -17,21 +17,22 @@
 <main class="section content requests-page">
     <h1>Requests</h1>
     <nav class="request-tabs" aria-label="Request type">
-        {{ tab("Content", url_for("feedback.content", view="existing"), section == "content") }}
+        {{ tab("Content", url_for("feedback.content"), section == "content") }}
         {{ tab("Features", url_for("feedback.index"), section == "features") }}
     </nav>
     <nav class="request-tabs" aria-label="{{ section|capitalize }} views">
         {% if section == "content" %}
-            {{ tab("Existing", url_for("feedback.content", view="existing"), view == "existing") }}
-            {{ tab("New", url_for("feedback.content", view="new"), view == "new") }}
+            {{ tab("Existing", url_for("feedback.content"), view == "existing") }}
+            {{ tab("New", url_for("feedback.new_content"), view == "new") }}
         {% else %}
             {{ tab("Existing", url_for("feedback.index"), view == "existing") }}
             {{ tab("New", url_for("feedback.new"), view == "new") }}
         {% endif %}
     </nav>
 
-    {% if section == "content" %}
-        <p>Content requests are not available yet.</p>
+    {% set listing = 'feedback.content' if section == 'content' else 'feedback.index' %}
+    {% if section == "content" and view == "new" %}
+        {% include 'content_form.html' %}
     {% elif view == "new" %}
         <h2>Submit a feature request</h2>
         {% if error %}<p class="request-error" role="alert">{{ error }}</p>{% endif %}
@@ -50,10 +51,19 @@
             <button class="button is-link" type="submit">Submit request</button>
         </form>
     {% else %}
-        <h2>Feature requests</h2>
+        <h2>{{ 'Content' if section == 'content' else 'Feature' }} requests</h2>
         {% if submitted %}<p role="status">Your request was published with Pending status.</p>{% endif %}
         {% if voted %}<p role="status">Your vote was recorded.</p>{% endif %}
-        <form class="request-filters" method="get" action="{{ url_for('feedback.index') }}">
+        <form class="request-filters" method="get" action="{{ url_for(listing) }}">
+            <label>Search<input class="input" type="search" name="q" maxlength="120" value="{{ options.q }}"></label>
+            {% if section == 'content' %}
+            <label>Category<select class="input" name="category">
+                <option value="all">All</option>
+                {% for code, label in categories.items() %}
+                <option value="{{ code }}" {% if options.category == code %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select></label>
+            {% endif %}
             <div>
                 <label class="label" for="status">Status</label>
                 <div class="select">
@@ -78,13 +88,13 @@
         <div class="request-cards">
             {% for item in requests %}
             <article class="request-card" id="request-{{ item.id }}" tabindex="-1">
-                <h3><a href="{{ url_for('feedback.index', focus=item.id, _anchor='request-' ~ item.id) }}">{{ item.title }}</a></h3>
-                <p class="request-text">{{ item.description }}</p>
+                <h3><a href="{{ url_for(listing, focus=item.id, _anchor='request-' ~ item.id) }}">{{ item.title }}</a></h3>
+                {% include 'request_details.html' %}
                 <p><span class="request-status request-status-{{ item.status }}">Status: {{ item.status|capitalize }}</span></p>
                 {% if item.submitted_at %}
                     <p>Submitted <time datetime="{{ item.submitted_at }}">{{ item.submitted_at[:10] }}</time></p>
                 {% endif %}
-                {% if item.status == 'implemented' and item.completed_at %}
+                {% if item.status in ('implemented','fulfilled') and item.completed_at %}
                     <p>Completed <time datetime="{{ item.completed_at }}">{{ item.completed_at[:10] }}</time></p>
                 {% endif %}
                 {% if item.owner_response %}
@@ -102,7 +112,12 @@
                 {% endif %}
             </article>
             {% else %}
-                {% if options.after %}
+                {% if section == 'content' %}
+                    <p>No content requests {{ 'match these filters' if options.q or options.category != 'all' or options.status != 'all' else 'yet' }}.
+                    <a href="{{ url_for(listing) }}">Clear filters</a> or <a href="{{ url_for('feedback.new_content') }}">submit a content request</a>.</p>
+                {% elif options.q %}
+                    <p>No matching features. <a href="{{ url_for(listing) }}">Clear filters</a>.</p>
+                {% elif options.after %}
                     <p>No more feature requests. <a href="{{ url_for('feedback.index') }}">View all feature requests</a>.</p>
                 {% elif filter_empty %}
                     <p>No feature requests match this status. <a href="{{ url_for('feedback.index', sort=options.sort) }}">Clear the status filter</a>.</p>
@@ -112,17 +127,17 @@
             {% endfor %}
         </div>
         {% if options.after and has_next %}
-        <nav class="request-pagination" aria-label="Feature request pages">
+        <nav class="request-pagination" aria-label="Request pages">
             <a href="{{ url_for('feedback.index', after=requests[-1].id) }}">Next page</a>
         </nav>
         {% elif options.page > 1 or has_next %}
-        <nav class="request-pagination" aria-label="Feature request pages">
+        <nav class="request-pagination" aria-label="Request pages">
             {% if options.page > 1 %}
-                <a href="{{ url_for('feedback.index', status=options.status, sort=options.sort, page=options.page - 1) }}">Previous page</a>
+                <a href="{{ url_for(listing, **dict(options,page=options.page - 1)) }}">Previous page</a>
             {% endif %}
             <span aria-current="page">Page {{ options.page }}</span>
             {% if has_next %}
-                <a href="{{ url_for('feedback.index', status=options.status, sort=options.sort, page=options.page + 1) }}">Next page</a>
+                <a href="{{ url_for(listing, **dict(options,page=options.page + 1)) }}">Next page</a>
             {% endif %}
         </nav>
         {% endif %}

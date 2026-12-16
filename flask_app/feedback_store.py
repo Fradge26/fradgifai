@@ -11,8 +11,11 @@ PAGE_SIZE = 50
 WINDOW = 3600
 LIMITS = {"submit": (3, 60), "vote": (20, 300)}
 STATUSES = ("pending", "approved", "rejected", "implemented")
+CONTENT_STATUSES = ("pending", "approved", "rejected", "fulfilled")
 VOTABLE_STATUSES = ("pending", "approved")
 LIFECYCLE_COLUMNS = {
+    "category": "TEXT NOT NULL DEFAULT 'feature'",
+    "metadata": "TEXT NOT NULL DEFAULT '{}'",
     "status": "TEXT NOT NULL DEFAULT 'pending'",
     "submitted_at": "TEXT",
     "completed_at": "TEXT",
@@ -94,8 +97,8 @@ def list_requests(connection, after, *, public):
     return connection.execute(
         """
         SELECT id, title, description, state, votes, status, submitted_at,
-               completed_at, owner_response, github_issue FROM requests
-        WHERE id > ? AND (NOT ? OR state = 'published')
+               completed_at, owner_response, github_issue, category, metadata FROM requests
+        WHERE id > ? AND (NOT ? OR (state = 'published' AND category = 'feature'))
         ORDER BY id LIMIT ?
         """,
         (after, public, PAGE_SIZE + 1),
@@ -104,14 +107,37 @@ def list_requests(connection, after, *, public):
 
 def has_public_requests(connection):
     row = connection.execute(
-        "SELECT 1 FROM requests WHERE state = 'published' LIMIT 1"
+        "SELECT 1 FROM requests WHERE state = 'published' AND category='feature' LIMIT 1"
     ).fetchone()
     return row is not None
 
 
-def public_request_page(connection, status, sort, page, *, focus=None):
-    visible = "state = 'published' AND (? = 'all' OR status = ?)"
-    filters = (status, status)
+def request_page(
+    connection,
+    status,
+    sort,
+    page,
+    *,
+    focus=None,
+    section="features",
+    category="all",
+    q="",
+    state="all",
+):
+    visible = """
+        (? = 'all' OR status = ?) AND (? = 'all' OR category = ?)
+        AND (? = 'all' OR state = ?)
+        AND (? = '' OR instr(lower(title || ' ' || description), lower(?))
+             OR EXISTS (SELECT 1 FROM json_each(metadata) WHERE instr(lower(value), lower(?))))
+    """
+    filters = (status, status, category, category, state, state, q, q, q)
+    if section != "owner":
+        visible += " AND state = 'published'"
+        visible += (
+            " AND category = 'feature'"
+            if section == "features"
+            else " AND category != 'feature'"
+        )
     order = "submitted_at DESC, id DESC"
     if sort == "votes":
         order = "votes DESC, " + order
@@ -132,7 +158,7 @@ def public_request_page(connection, status, sort, page, *, focus=None):
     rows = connection.execute(
         f"""
         SELECT id, title, description, votes, status, submitted_at,
-               completed_at, owner_response, github_issue
+               completed_at, owner_response, github_issue, category, metadata, state
         FROM requests WHERE {visible} ORDER BY {order} LIMIT ? OFFSET ?
         """,
         (*filters, PAGE_SIZE + 1, (page - 1) * PAGE_SIZE),

@@ -1,5 +1,6 @@
 """Owner-only routes for requests authenticated by the private Ops ingress."""
 
+import json
 import logging
 import os
 import secrets
@@ -10,7 +11,13 @@ from flask import Blueprint, abort, current_app, g, jsonify, request
 from itsdangerous import BadData, URLSafeTimedSerializer
 
 from .feedback import DESCRIPTION_LIMIT, MAX_ID, feedback_database, page_cursor
-from .feedback_store import PAGE_SIZE, STATUSES, list_requests, utc_timestamp
+from .feedback_store import (
+    CONTENT_STATUSES,
+    PAGE_SIZE,
+    STATUSES,
+    list_requests,
+    utc_timestamp,
+)
 from .search_index import rebuild_snapshot
 
 owner_admin_bp = Blueprint("owner_admin", __name__, url_prefix="/admin")
@@ -103,7 +110,9 @@ def feedback_queue():
     with feedback_database() as db:
         rows = list_requests(db, page_cursor(), public=False)
     return jsonify(
-        requests=[dict(row) for row in rows[:PAGE_SIZE]],
+        requests=[
+            dict(row, metadata=json.loads(row["metadata"])) for row in rows[:PAGE_SIZE]
+        ],
         next_after=rows[PAGE_SIZE - 1]["id"] if len(rows) > PAGE_SIZE else None,
     )
 
@@ -135,7 +144,7 @@ def update_feedback(request_id):
     allowed_fields = {"status", "state", "owner_response", "github_issue"}
     if not isinstance(fields, dict) or not fields or fields.keys() - allowed_fields:
         abort(400)
-    if "status" in fields and fields["status"] not in STATUSES:
+    if "status" in fields and fields["status"] not in (*STATUSES, "fulfilled"):
         abort(400)
     if "state" in fields and fields["state"] not in ("published", "hidden"):
         abort(400)
@@ -156,7 +165,7 @@ def update_feedback(request_id):
 
     with feedback_database(write=True) as db:
         item = db.execute(
-            "SELECT status, state, owner_response, github_issue, completed_at "
+            "SELECT category, status, state, owner_response, github_issue, completed_at "
             "FROM requests WHERE id = ?",
             (request_id,),
         ).fetchone()
@@ -164,9 +173,14 @@ def update_feedback(request_id):
             abort(404)
         status = fields.get("status", item["status"])
         completed_at = item["completed_at"]
-        if status != "implemented":
+        feature = item["category"] == "feature"
+        if status not in (STATUSES if feature else CONTENT_STATUSES) or (
+            not feature and issue is not None
+        ):
+            abort(400)
+        if status not in ("implemented", "fulfilled"):
             completed_at = None
-        elif item["status"] != "implemented":
+        elif item["status"] != status:
             completed_at = utc_timestamp()
         db.execute(
             """

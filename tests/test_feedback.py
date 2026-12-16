@@ -376,8 +376,8 @@ def test_requests_navigation(feedback, path, section, view):
     assert f'aria-current="page">{view}</a>'.encode() in page
     assert page.count(b'aria-current="page"') == 2
     if section == "Content":
-        assert b"Content requests are not available yet." in page
-        assert b"<form" not in page and b"Feature requests" not in page
+        assert b"Content requests are not available yet." not in page
+        assert b"<form" in page and b"Feature requests" not in page
     elif view == "New":
         assert b'for="title"' in page and b'for="description"' in page
         assert b"Leave out personal information." in page
@@ -540,3 +540,69 @@ def test_old_links(feedback, suffix):
     response = listener(feedback, "GET", "/feedback/" + path)
     assert response.location == "/requests/" + path
     assert response.cache_control.no_store
+
+
+def send_content(client, token, category, **fields):
+    return listener(
+        client,
+        "POST",
+        "/requests/content/",
+        data=dict(csrf=token, category=category, title="Test piece", **fields),
+    )
+
+
+@pytest.mark.parametrize(
+    ("category", "fields"),
+    [
+        ("film", {"year": "2022", "imdb": "https://www.imdb.com/title/tt123/"}),
+        ("tv", {}),
+        ("tv", {"season": "2"}),
+        ("tv", {"season": "2", "episode": "3"}),
+        ("music", {"artist": "Singer", "discogs": "https://discogs.com/release/123"}),
+        ("sheet_music", {}),
+        ("sheet_music", {"instrument": "Piano", "composer": "Composer"}),
+    ],
+)
+def test_content(feedback, category, fields):
+    token = browser_token(feedback)
+    result = send_content(feedback, token, category, **fields)
+    assert result.status_code == 303
+    assert result.location.startswith("/requests/content/")
+    page = listener(feedback, "GET", result.location).data
+    assert b"Test piece" in page
+    for value in fields.values():
+        assert value.encode() in page
+    assert b"Test piece" not in listener(feedback, "GET").data
+    assert send_content(feedback, token, category, **fields).status_code == 409
+    assert vote(feedback, token).location.startswith("/requests/content/")
+    assert (
+        b"1 vote"
+        in listener(
+            feedback,
+            "GET",
+            f"/requests/content/?q=piece&category={category}&sort=votes",
+        ).data
+    )
+    assert (
+        b"Test piece"
+        not in listener(feedback, "GET", "/requests/content/?status=approved").data
+    )
+
+
+@pytest.mark.parametrize(
+    ("category", "fields"),
+    [
+        ("tv", {"episode": "1"}),
+        ("music", {}),
+        ("film", {"year": "bad"}),
+        ("film", {"imdb": "https://imdb.com.example.org/"}),
+        ("music", {"artist": "Test", "discogs": "https://discogs.com@evil.example/"}),
+        ("tv", {"thetvdb": "javascript:alert(1)"}),
+        ("sheet_music", {"musescore": "https://imdb.com/"}),
+    ],
+)
+def test_invalid_content(feedback, category, fields):
+    response = send_content(feedback, browser_token(feedback), category, **fields)
+    assert response.status_code == 400
+    assert b"Test piece" in response.data
+    assert not owner(feedback, "GET").json["requests"]

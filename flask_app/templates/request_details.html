@@ -1,0 +1,12 @@
+{% if item.category != 'feature' %}
+<p><strong>{{ categories[item.category] }}</strong>
+{% if item.category == 'tv' and not item.metadata.season %} &middot; Entire series{% endif %}</p>
+{% for name, value in item.metadata.items() %}
+    {% if name in providers %}
+    <p><a href="{{ value }}" rel="noreferrer nofollow">{{ providers[name] }}</a></p>
+    {% else %}
+    <p>{{ name.replace('_',' ')|capitalize }}: {{ value }}</p>
+    {% endif %}
+{% endfor %}
+{% endif %}
+{% if item.description %}<p class="request-text">{{ item.description }}</p>{% endif %}

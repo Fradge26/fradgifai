@@ -49,7 +49,7 @@ Set `FRADGIFAI_OWNER_ADMIN_PRINCIPAL` to the exact authorised principal and `FRA
 Old `after` cursor bookmarks map onto numbered pages. A `focus` request ID opens
 the page containing that published card. Unknown, hidden and deleted IDs return
 404. `GET /requests/new` opens the submission form. `/requests/content/` and
-`/requests/content/new` are placeholders. The shared navbar shows Requests when
+`/requests/content/new` support browsing and submission. POST /requests/content/ publishes a Pending request. Filter by category, status and q, with the same sorting and paging as features. Content uses Fulfilled in place of Implemented. Existing rows default to feature with empty metadata. The shared navbar shows Requests when
 the listener-only `GET /requests/availability` returns 204. Old listener GET links under /feedback/ redirect with their query parameters.
 
 `POST /requests/` accepts a title up to 120 characters and a description up

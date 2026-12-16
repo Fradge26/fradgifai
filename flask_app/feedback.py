@@ -2,12 +2,14 @@
 
 import hashlib
 import hmac
+import json
 import os
 import secrets
 import sqlite3
 import time
 import unicodedata
 from contextlib import contextmanager
+from urllib.parse import urlsplit
 
 from flask import (
     Blueprint,
@@ -24,14 +26,15 @@ from itsdangerous import BadData, URLSafeTimedSerializer
 from werkzeug.exceptions import BadRequest, Conflict, TooManyRequests
 
 from .feedback_store import (
+    CONTENT_STATUSES,
     PAGE_SIZE,
     STATUSES,
     VOTABLE_STATUSES,
     WINDOW,
     has_public_requests,
     list_requests,
-    public_request_page,
     record_write,
+    request_page,
     transaction,
     utc_timestamp,
 )
@@ -135,13 +138,61 @@ def page_cursor():
     return number_arg("after", 0)
 
 
-def listing_options():
+CATEGORIES = {
+    "film": "Film",
+    "tv": "TV",
+    "music": "Music",
+    "sheet_music": "Sheet Music",
+}
+FIELDS = {
+    "film": ("year", "imdb"),
+    "tv": ("year", "season", "episode", "imdb", "thetvdb"),
+    "music": ("artist", "year", "catalogue_number", "discogs"),
+    "sheet_music": (
+        "instrument",
+        "composer",
+        "arranger",
+        "difficulty",
+        "key",
+        "musescore",
+    ),
+}
+PROVIDERS = {
+    "imdb": "IMDb",
+    "thetvdb": "TheTVDB",
+    "discogs": "Discogs",
+    "musescore": "MuseScore",
+}
+
+
+def listing_options(section="features"):
+    extra = {}
+    statuses = STATUSES
+    if section != "features":
+        category = request.args.get("category", "all")
+        categories = ["all", *CATEGORIES]
+        statuses = CONTENT_STATUSES
+        if section == "owner":
+            statuses = (*STATUSES, "fulfilled")
+            categories.append("feature")
+            state = request.args.get("state", "all")
+            if state not in ("all", "published", "hidden", "pending"):
+                abort(400)
+            extra["state"] = state
+        if category not in categories:
+            abort(400)
+        extra["category"] = category
+    q = request.args.get("q", "").strip()
+    if len(q) > 120:
+        abort(400)
+    if q:
+        extra["q"] = q
     status = request.args.get("status", "all")
     sort = request.args.get("sort", "newest")
-    if status not in ("all", *STATUSES) or sort not in ("newest", "votes"):
+    if status not in ("all", *statuses) or sort not in ("newest", "votes"):
         abort(400)
     page = number_arg("page", 1, minimum=1, maximum=MAX_ID // PAGE_SIZE)
-    return {"status": status, "sort": sort, "page": page}
+    return {"status": status, "sort": sort, "page": page, **extra}
 
 
 def render_requests(section, view, **context):
@@ -150,6 +201,9 @@ def render_requests(section, view, **context):
         render_template(
             "feedback.html",
             section=section,
+            categories=CATEGORIES,
+            fields=FIELDS,
+            providers=PROVIDERS,
             view=view,
             csrf=token,
             title_limit=TITLE_LIMIT,
@@ -191,7 +245,7 @@ def index():
             rows = list_requests(db, after, public=True)
             options["after"] = after
         else:
-            rows, options["page"] = public_request_page(db, **options, focus=focus)
+            rows, options["page"] = request_page(db, **options, focus=focus)
         filter_empty = (
             rows == [] and options["status"] != "all" and has_public_requests(db)
         )
@@ -221,17 +275,91 @@ def new():
     return render_requests("features", "new")
 
 
-@feedback_bp.get("/content/", defaults={"view": "existing"})
-@feedback_bp.get("/content/new", defaults={"view": "new"})
-def content(view):
-    return render_requests("content", view)
+@feedback_bp.get("/content/new")
+def new_content():
+    return render_requests("content", "new")
+
+
+@feedback_bp.get("/content/")
+def content():
+    return browse("content")
+
+
+def browse(section):
+    options = listing_options(section)
+    focus = number_arg("focus", None, minimum=1)
+    with feedback_database() as db:
+        rows, options["page"] = request_page(
+            db, section=section, focus=focus, **options
+        )
+    if rows is None:
+        abort(404)
+    items = [dict(row) for row in rows[:PAGE_SIZE]]
+    for item in items:
+        item["metadata"] = json.loads(item["metadata"])
+    result = request.args.get("result")
+    context = dict(
+        requests=items,
+        has_next=len(rows) > PAGE_SIZE,
+        options=options,
+        submitted=result == "submitted" and focus is not None,
+        voted=result == "voted",
+        votable_statuses=VOTABLE_STATUSES,
+        statuses=("all", *CONTENT_STATUSES),
+    )
+    if section == "owner":
+        context.update(
+            statuses=("all", *STATUSES, "fulfilled"),
+            categories={"feature": "Feature", **CATEGORIES},
+            providers=PROVIDERS,
+            section=section,
+        )
+        return render_template("manage_requests.html", **context)
+    return render_requests(section, view="existing", **context)
+
+
+def content_details(category):
+    if category not in CATEGORIES:
+        abort(400, "Choose a content category.")
+    details = {}
+    for field in FIELDS[category]:
+        if not request.form.get(field, "").strip() and field != "artist":
+            continue
+        value = validated_text(field, 500 if field in PROVIDERS else TITLE_LIMIT)
+        if field in PROVIDERS:
+            try:
+                url = urlsplit(value)
+                domain = field + ".com"
+                valid = (
+                    url.scheme in ("http", "https")
+                    and url.netloc.lower() in (domain, "www." + domain)
+                    and not any(c.isspace() for c in value)
+                )
+            except ValueError:
+                valid = False
+            if not valid:
+                abort(400, f"Enter a valid {PROVIDERS[field]} URL.")
+        if field in ("year", "season", "episode"):
+            if (
+                not value.isascii()
+                or not value.isdecimal()
+                or len(value) > 4
+                or (field == "year" and len(value) != 4)
+                or (field != "season" and int(value) == 0)
+            ):
+                abort(400, f"Check the {field} number.")
+            value = str(int(value))
+        details[field] = value
+    if "episode" in details and "season" not in details:
+        abort(400, "Enter a season for this episode.")
+    return details
 
 
 def validated_text(field, limit):
     value = unicodedata.normalize("NFC", request.form.get(field, "")).strip()
     if not 1 <= len(value) <= limit or any(
         unicodedata.category(char) == "Cc"
-        and not (field == "description" and char in "\t\r\n")
+        and not (field in ("description", "notes") and char in "\t\r\n")
         for char in value
     ):
         abort(400, f"Enter a {field} of 1 to {limit} characters.")
@@ -253,27 +381,49 @@ def accept_write(db, action, duplicate_key):
         abort(status, "Feedback write limit reached. Try again later.")
 
 
+@feedback_bp.post("/content/")
+def submit_content():
+    return submit("content")
+
+
 @feedback_bp.post("/")
-def submit():
+def submit(section="features"):
     try:
         title = validated_text("title", TITLE_LIMIT)
-        description = validated_text("description", DESCRIPTION_LIMIT)
+        category = "feature"
+        details = {}
+        if section == "content":
+            category = request.form.get("category", "")
+            details = content_details(category)
+            description = (
+                validated_text("notes", DESCRIPTION_LIMIT)
+                if request.form.get("notes", "").strip()
+                else ""
+            )
+        else:
+            description = validated_text("description", DESCRIPTION_LIMIT)
         normalized = [
             " ".join(value.casefold().split()) for value in (title, description)
         ]
+        if section == "content":
+            normalized = [
+                category,
+                *normalized,
+                json.dumps(details, sort_keys=True).casefold(),
+            ]
         fingerprint = digest("submission", "\n".join(normalized))
         with feedback_database(write=True) as db:
             accept_write(db, "submit", fingerprint)
             request_id = db.execute(
                 """
-                INSERT INTO requests (title, description, state, submitted_at)
-                VALUES (?, ?, 'published', ?)
+                INSERT INTO requests (title, description, state, submitted_at, category, metadata)
+                VALUES (?, ?, 'published', ?, ?, ?)
                 """,
-                (title, description, utc_timestamp()),
+                (title, description, utc_timestamp(), category, json.dumps(details)),
             ).lastrowid
     except (BadRequest, Conflict, TooManyRequests) as error:
         response = render_requests(
-            "features",
+            section,
             "new",
             error=error.description,
             title=request.form.get("title", ""),
@@ -283,7 +433,7 @@ def submit():
         return response
     return redirect(
         url_for(
-            ".index",
+            ".content" if section == "content" else ".index",
             result="submitted",
             focus=request_id,
             _anchor=f"request-{request_id}",
@@ -294,19 +444,23 @@ def submit():
 
 @feedback_bp.post("/<int:request_id>/vote")
 def vote(request_id):
-    options = listing_options()
     after = page_cursor()
     if request_id > MAX_ID:
         abort(404)
     with feedback_database(write=True) as db:
         item = db.execute(
-            "SELECT status FROM requests WHERE id = ? AND state = 'published'",
+            "SELECT status, category FROM requests WHERE id = ? AND state = 'published'",
             (request_id,),
         ).fetchone()
         if item is None or item["status"] not in VOTABLE_STATUSES:
             abort(404)
+        content_vote = item["category"] != "feature"
+        options = listing_options("content" if content_vote else "features")
         accept_write(db, "vote", digest("vote", f"{request_id}:{g.feedback_token}"))
         db.execute("UPDATE requests SET votes = votes + 1 WHERE id = ?", (request_id,))
     if after:
         options["after"] = after
-    return redirect(url_for(".index", **options, result="voted"), code=303)
+    return redirect(
+        url_for(".content" if content_vote else ".index", **options, result="voted"),
+        code=303,
+    )
