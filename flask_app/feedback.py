@@ -1,4 +1,4 @@
-"""Anonymous feature requests on the listener ingress."""
+"""Anonymous requests on the listener ingress."""
 
 import hashlib
 import hmac
@@ -84,7 +84,7 @@ def feedback_database(*, write=False):
         with transaction(current_app.config["FEEDBACK_DIRECTORY"], write=write) as db:
             yield db
     except OSError, ValueError, sqlite3.Error:
-        abort(503, "Feedback is temporarily unavailable.")
+        abort(503, "Requests are temporarily unavailable.")
 
 
 @feedback_bp.before_request
@@ -93,7 +93,7 @@ def require_listener():
     if request.environ.get("fradgifai.listener_ingress") is not True:
         abort(403)
     if not key:
-        abort(503, "Feedback is temporarily unavailable.")
+        abort(503, "Requests are temporarily unavailable.")
     g.feedback_signer = URLSafeTimedSerializer(key, salt="fradgifai-feedback-v1")
     try:
         g.feedback_token = g.feedback_signer.loads(
@@ -362,6 +362,8 @@ def validated_text(field, limit):
         and not (field in ("description", "notes") and char in "\t\r\n")
         for char in value
     ):
+        if field == "artist":
+            abort(400, "Enter an artist name of up to 120 characters.")
         abort(400, f"Enter a {field} of 1 to {limit} characters.")
     return value
 
@@ -378,7 +380,7 @@ def accept_write(db, action, duplicate_key):
     if status == 409:
         abort(status, "This request or vote has already been recorded recently.")
     if status == 429:
-        abort(status, "Feedback write limit reached. Try again later.")
+        abort(status, "Request limit reached. Try again later.")
 
 
 @feedback_bp.post("/content/")
@@ -456,7 +458,22 @@ def vote(request_id):
             abort(404)
         content_vote = item["category"] != "feature"
         options = listing_options("content" if content_vote else "features")
-        accept_write(db, "vote", digest("vote", f"{request_id}:{g.feedback_token}"))
+        try:
+            accept_write(db, "vote", digest("vote", f"{request_id}:{g.feedback_token}"))
+        except (Conflict, TooManyRequests) as error:
+            message = (
+                "You already voted for this request recently."
+                if error.code == 409
+                else "Vote limit reached. Please try again later."
+            )
+            listing = ".content" if content_vote else ".index"
+            if after:
+                options["after"] = after
+            return render_template(
+                "vote_error.html",
+                message=message,
+                back=url_for(listing, **options, _anchor=f"request-{request_id}"),
+            ), error.code
         db.execute("UPDATE requests SET votes = votes + 1 WHERE id = ?", (request_id,))
     if after:
         options["after"] = after

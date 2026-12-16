@@ -42,15 +42,17 @@ Set `FRADGIFAI_OWNER_ADMIN_PRINCIPAL` to the exact authorised principal and `FRA
 - `GET /music/album_list` remains retired with HTTP 410. The operator CLI and its scheduling continue to work independently of owner ingress. Feedback moderation uses the same admin blueprint and its authorisation and CSRF checks.
 - HTTP rebuild outcomes emit fixed action and result fields through the `fradgifai.owner_audit` logger. Configure a dedicated restricted log destination with propagation disabled before exposing owner ingress. Keep those records separate from access logs. They contain no principal name, cookies, token values, media paths or listener activity.
 
-## Feature requests application contract
+## Requests application contract
 
 `GET /requests/` opens Requests at Features > Existing. The listing accepts
 `status`, `sort` and `page` parameters and defaults to All and Newest on page 1.
 Old `after` cursor bookmarks map onto numbered pages. A `focus` request ID opens
 the page containing that published card. Unknown, hidden and deleted IDs return
 404. `GET /requests/new` opens the submission form. `/requests/content/` and
-`/requests/content/new` support browsing and submission. POST /requests/content/ publishes a Pending request. Filter by category, status and q, with the same sorting and paging as features. Content uses Fulfilled in place of Implemented. Existing rows default to feature with empty metadata. The shared navbar shows Requests when
-the listener-only `GET /requests/availability` returns 204. Old listener GET links under /feedback/ redirect with their query parameters.
+`/requests/content/new` support browsing and submission. Posting to
+/requests/content/ publishes a Pending request. Filter by category, status and
+q, with the same sorting and paging as features. Both lists support text search.
+The shared navbar shows Requests when the listener-only `GET /requests/availability` returns 204. Old listener GET links under /feedback/ redirect with their query parameters.
 
 `POST /requests/` accepts a title up to 120 characters and a description up
 to 2,000 characters. It redirects to the published card using the default sort and
@@ -100,18 +102,20 @@ visibility changes preserve the vote total. The submission timestamp is recorded
 once. Entering Implemented records the completion timestamp, and reopening
 clears it. Public dates are shown in UTC when known.
 
-From the private owner ingress, use `GET /admin/requests` to view all requests,
+Open /admin/requests/manage on the private owner ingress for the moderation UI.
+For API access, use `GET /admin/requests` to view all requests,
 following `next_after` via `?after=<id>`. Obtain the owner cookie and CSRF token
 from `GET /admin/`. Send both the cookie and `X-CSRF-Token` for every change.
 Use `PATCH /admin/requests/<id>` with a JSON object containing any of these
 fields. Omitted fields retain their current values.
 
-- `status` accepts `pending`, `approved`, `rejected` or `implemented`.
+- `status` accepts `pending`, `approved`, `rejected` or `implemented` for features.
+  Content uses fulfilled instead of implemented, with the same completion timestamp rules.
 - `state` accepts `published` or `hidden`. Hidden requests are private and cannot
   receive votes. Restoring a request retains its lifecycle data.
 - `owner_response` accepts up to 2,000 characters of plain text. Send `null` or
   an empty string to clear it.
-- `github_issue` accepts a positive JSON integer up to SQLite's signed 64-bit
+- `github_issue` accepts a feature-only positive JSON integer up to SQLite's signed 64-bit
   limit. Send `null` to clear it. The public link targets the Fradge26/fradgifai
   repository and appears for Approved and Implemented requests.
 
@@ -122,8 +126,8 @@ records follow their own retention. Moderation logs contain fixed action and
 outcome fields.
 
 Before upgrading, take a SQLite-consistent backup of the durable feedback
-database. The first access upgrades the schema in a transaction. Existing
-requests start with Pending status and retain their previous visibility, IDs,
+database. The first access upgrades the schema in a transaction. Existing rows default to feature with empty metadata. Rows without a lifecycle
+status start with Pending status and retain their previous visibility, IDs,
 text and vote totals. Previously unreviewed and hidden requests stay private
 until published. Deleted requests stay deleted and unknown dates stay unset.
 The migration can be rerun safely. If an upgrade fails, SQLite rolls back the

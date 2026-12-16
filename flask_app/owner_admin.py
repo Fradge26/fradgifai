@@ -10,7 +10,7 @@ from click import ClickException
 from flask import Blueprint, abort, current_app, g, jsonify, request
 from itsdangerous import BadData, URLSafeTimedSerializer
 
-from .feedback import DESCRIPTION_LIMIT, MAX_ID, feedback_database, page_cursor
+from .feedback import DESCRIPTION_LIMIT, MAX_ID, browse, feedback_database, page_cursor
 from .feedback_store import (
     CONTENT_STATUSES,
     PAGE_SIZE,
@@ -103,6 +103,11 @@ def rebuild():
 
     AUDIT_LOG.warning("owner action=rebuild-search outcome=succeeded")
     return jsonify(status="rebuilt")
+
+
+@owner_admin_bp.get("/requests/manage")
+def manage_requests():
+    return browse("owner")
 
 
 @owner_admin_bp.get("/requests")

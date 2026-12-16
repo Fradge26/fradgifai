@@ -77,3 +77,29 @@
     min-width: 0;
     resize: vertical;
 }
+
+.request-status-fulfilled { background: #a8e6ac; }
+
+.request-submission .label,
+.request-submission button,
+.request-card form .button,
+.request-card .buttons {
+    margin-block-start: 1rem;
+}
+
+.request-card textarea,
+.request-card,
+.request-filters > * {
+    min-width: 0;
+}
+
+.request-card textarea { resize: vertical; }
+
+@media (max-width: 36rem) {
+    .requests-page { padding: 1rem; }
+    .request-filters > *,
+    .request-filters .select,
+    .request-filters select,
+    .request-card .button,
+    .request-submission button { width: 100%; }
+}

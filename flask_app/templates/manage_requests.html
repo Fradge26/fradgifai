@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en" class="theme-dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Manage requests</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/homepage.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/feedback.css') }}">
+    <script defer src="{{ url_for('static', filename='js/manage-requests.js') }}"></script>
+</head>
+<body>
+<main class="section content requests-page">
+    <h1>Manage requests</h1>
+    <noscript>Enable JavaScript to moderate requests.</noscript>
+    <form class="request-filters">
+        <label>Search<input class="input" type="search" name="q" maxlength="120" value="{{ options.q }}"></label>
+        {% for field, label, choices in [
+            ('category','Category',dict(all='All',**categories)),
+            ('status','Status',dict.fromkeys(statuses)),
+            ('state','Visibility',{'all':'All','published':'Published','hidden':'Hidden','pending':'Unpublished'}),
+            ('sort','Sort by',{'newest':'Newest','votes':'Most votes'})] %}
+        <label>{{ label }}
+            <select class="input" name="{{ field }}">
+                {% for value, name in choices.items() %}
+                <option value="{{ value }}" {% if options[field] == value %}selected{% endif %}>{{ name or value|capitalize }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        {% endfor %}
+        <button class="button">Apply</button>
+        <a href="{{ request.path }}">Clear filters</a>
+    </form>
+    <div class="request-cards">
+    {% for item in requests %}
+        <article class="request-card" id="request-{{ item.id }}" data-url="{{ url_for('owner_admin.update_feedback',request_id=item.id) }}">
+            <h2>#{{ item.id }} {{ item.title }}</h2>
+            {% if item.category == 'feature' %}<strong>Feature</strong>{% endif %}
+            {% include 'request_details.html' %}
+            <p>{{ item.state|capitalize }} &middot; {{ item.votes }} votes
+                {% if item.submitted_at %} &middot; {{ item.submitted_at[:10] }}{% endif %}
+            </p>
+            <p class="request-status request-status-{{ item.status }}">{{ item.status|capitalize }}</p>
+            <div class="buttons">
+                {% set done = 'implemented' if item.category == 'feature' else 'fulfilled' %}
+                {% for value, label in [('approved','Approve'),('rejected','Reject'),('pending','Reopen'),(done,'Mark ' ~ done|capitalize)] %}
+                    {% if item.status != value %}<button class="button" data-status="{{ value }}">{{ label }}</button>{% endif %}
+                {% endfor %}
+            </div>
+            <form method="post">
+                <label>Public owner response<textarea class="textarea" maxlength="2000" name="owner_response">{{ item.owner_response or '' }}</textarea></label>
+                {% if item.category == 'feature' %}
+                <label>GitHub issue number<input class="input" inputmode="numeric" pattern="[1-9][0-9]{0,14}" name="github_issue" value="{{ item.github_issue or '' }}"></label>
+                {% endif %}
+                <button class="button is-link">Save details</button>
+            </form>
+            <div class="buttons">
+                {% if item.state == 'published' %}
+                <button class="button" data-action="hide">Hide</button>
+                {% else %}
+                <button class="button" data-action="publish">{{ 'Restore' if item.state == 'hidden' else 'Publish' }}</button>
+                {% endif %}
+                <button class="button is-danger is-outlined" data-action="delete">Delete</button>
+            </div>
+            <p role="alert"></p>
+        </article>
+    {% else %}
+        <p>No requests found. <a href="{{ request.path }}">View all requests</a></p>
+    {% endfor %}
+    </div>
+    <nav class="request-pagination" aria-label="Request pages">
+        {% if options.page > 1 %}<a href="{{ url_for('owner_admin.manage_requests', **dict(options,page=options.page-1)) }}">Previous page</a>{% endif %}
+        Page {{ options.page }}
+        {% if has_next %}<a href="{{ url_for('owner_admin.manage_requests', **dict(options,page=options.page+1)) }}">Next page</a>{% endif %}
+    </nav>
+</main>
+</body>
+</html>

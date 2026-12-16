@@ -606,3 +606,76 @@ def test_invalid_content(feedback, category, fields):
     assert response.status_code == 400
     assert b"Test piece" in response.data
     assert not owner(feedback, "GET").json["requests"]
+
+
+def test_manage_requests(feedback):
+    path = "/admin/requests/manage"
+    assert listener(feedback, "GET", path).status_code == 403
+    token = browser_token(feedback)
+    send_content(feedback, token, "sheet_music", composer="Example")
+    submit(feedback, token, title="Feature title")
+    page = owner(feedback, "GET", path)
+    assert page.cache_control.no_store
+    assert b"Mark Fulfilled" in page.data and b"Mark Implemented" in page.data
+    assert page.data.count(b'name="github_issue"') == 1
+    filtered = owner(
+        feedback, "GET", path + "?category=sheet_music&q=example&sort=votes"
+    )
+    assert b"Test piece" in filtered.data and b"Feature title" not in filtered.data
+    headers = owner_headers(feedback)
+    route = "/admin/requests/1"
+    for url, fields in [
+        (route, {"github_issue": 1}),
+        (route, {"status": "implemented"}),
+        ("/admin/requests/2", {"status": "fulfilled"}),
+    ]:
+        assert (
+            owner(feedback, "PATCH", url, headers=headers, json=fields).status_code
+            == 400
+        )
+
+    def change(status):
+        response = owner(
+            feedback,
+            "PATCH",
+            route,
+            headers=headers,
+            json={"status": status, "owner_response": "<public>"},
+        )
+        assert response.status_code == 200
+        return owner(feedback, "GET").json["requests"][0]
+
+    assert change("fulfilled")["completed_at"]
+    assert vote(feedback, token).status_code == 404
+    assert b"&lt;public&gt;" in listener(feedback, "GET", "/requests/content/").data
+    assert not change("pending")["completed_at"]
+    for action, visible in [("hide", False), ("publish", True), ("delete", False)]:
+        assert (
+            owner(feedback, "POST", route + "/" + action, headers=headers).status_code
+            == 200
+        )
+        assert (
+            b"Test piece" in listener(feedback, "GET", "/requests/content/").data
+        ) == visible
+        if action == "hide":
+            assert b"Test piece" in owner(feedback, "GET", path + "?state=hidden").data
+
+
+def test_content_pages_and_vote_feedback(feedback):
+    token = browser_token(feedback)
+    with transaction(main.app.config["FEEDBACK_DIRECTORY"], write=True) as db:
+        db.executemany(
+            "INSERT INTO requests(title,description,state,category) VALUES (?, '', 'published','film')",
+            [(f"Film {i}",) for i in range(PAGE_SIZE + 1)],
+        )
+    path = "/requests/content/?category=film&q=film&sort=votes"
+    page = listener(feedback, "GET", path)
+    assert len(card_ids(page.data)) == PAGE_SIZE
+    assert b"page=2" in page.data and b"q=film" in page.data
+    assert card_ids(listener(feedback, "GET", path + "&page=2").data) == [1]
+    assert vote(feedback, token).status_code == 303
+    duplicate = vote(feedback, token)
+    assert duplicate.status_code == 409
+    assert (
+        b"already voted" in duplicate.data and b"/requests/content/" in duplicate.data
+    )
