@@ -179,6 +179,34 @@ async function checkRequestsNavigation(page) {
     await page.unroute(availability);
 }
 
+async function checkDirectoryListings(page) {
+    step('library parent links and narrow directory listings');
+    const header = await (await page.request.get(origin + '/static/autoindex/header.html')).text();
+    const viewport = page.viewportSize();
+    await page.setViewportSize({ width: 360, height: 640 });
+    for (const library of ['movies', 'tv', 'music', 'music/complete', 'sheets', 'movies/sub']) {
+        const url = origin + '/media/' + library + '/';
+        const parent = new URL('../', url).pathname;
+        const row = (href, name) => `<tr>
+            <td class="indexcolname"><a href="${href}">${name}</a></td>
+            <td class="indexcollastmod">2026-01-01 12:00</td><td class="indexcolsize">12M</td>
+        </tr>`;
+        await page.route(url, route => route.fulfill({
+            contentType: 'text/html',
+            body: header + '<table id="indexlist">' + row(parent, 'Parent Directory') +
+                row('folder/', 'a'.repeat(180) + '/') + row('file.txt', 'b'.repeat(180) + '.txt') +
+                '</table></body></html>',
+        }), { times: 1 });
+        await page.goto(url);
+        assert.equal(await page.getByRole('link', { name: 'Parent Directory' }).getAttribute('href'),
+            library === 'movies/sub' ? parent : '/');
+        assert.ok(await page.locator('#indexlist').evaluate(table =>
+            table.getBoundingClientRect().right <= window.innerWidth &&
+            [...table.rows].slice(1).every(row => row.querySelector('a').getClientRects().length > 1)));
+    }
+    await page.setViewportSize(viewport);
+}
+
 async function check() {
     browser = await chromium.launch({ headless: true });
     context = await browser.newContext({ serviceWorkers: 'block', acceptDownloads: true });
@@ -336,6 +364,7 @@ async function check() {
     assert.deepEqual(await readFile(await download.path()), bytes);
     await checkVideoSubtitles(page);
     await checkRequestsNavigation(page);
+    await checkDirectoryListings(page);
     step('no unexpected external requests');
     assert.equal(blockedOther, 0);
     step('no uncaught JavaScript exceptions');
