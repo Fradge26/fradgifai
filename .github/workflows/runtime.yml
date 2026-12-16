@@ -81,7 +81,7 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           scratch=$(mktemp -d "$RUNNER_TEMP/release.XXXXXXXX")
-          git ls-tree -r --name-only -z HEAD -- flask_app static .python-version pyproject.toml uv.lock apache/fradgifai.wsgi > "$scratch/tracked"
+          git ls-tree -r --name-only -z HEAD -- flask_app static .python-version pyproject.toml uv.lock apache/fradgifai.wsgi apache/fradgifai.conf apache/fradgifai-dev-media.conf > "$scratch/tracked"
           for pass in 1 2; do
             mkdir "$scratch/pass-$pass"
             cp "$scratch/tracked" "$scratch/pass-$pass/tracked"

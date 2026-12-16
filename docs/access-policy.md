@@ -64,8 +64,9 @@ returns 409, and a write limit returns 429. Recoverable submission errors
 redisplay the form with the entered text.
 
 After validating anonymous access, the trusted listener-side WSGI adapter sets
-`fradgifai.listener_ingress` to the Python boolean `True` for the feedback
-prefix. Apply the gateway policy to the whole prefix and establish the flag
+`fradgifai.listener_ingress` to the Python boolean `True` for both the
+`/requests/` prefix and the legacy `/feedback/` redirects. Apply the gateway
+policy to both prefixes and establish the flag
 independently of client headers. Maintain gateway request limits, including for
 invalid attempts and clients that repeatedly request fresh cookies. The feedback
 cookie is host-only, Secure, HttpOnly, SameSite=Strict and scoped to
