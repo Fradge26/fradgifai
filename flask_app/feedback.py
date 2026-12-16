@@ -37,7 +37,7 @@ from .feedback_store import (
 )
 from .paths import FEEDBACK_DIRECTORY
 
-feedback_bp = Blueprint("feedback", __name__, url_prefix="/feedback")
+feedback_bp = Blueprint("feedback", __name__, url_prefix="/requests")
 COOKIE_NAME = "__Secure-fradgifai-feedback"
 TITLE_LIMIT = 120
 DESCRIPTION_LIMIT = 2000
@@ -50,6 +50,24 @@ def configure_feedback(app):
         FEEDBACK_DIRECTORY=FEEDBACK_DIRECTORY,
     )
     app.register_blueprint(feedback_bp)
+
+    def old_link(suffix):
+        require_listener()
+        response = redirect(
+            "/requests/"
+            + suffix
+            + (
+                "?" + request.query_string.decode("latin1")
+                if request.query_string
+                else ""
+            )
+        )
+        return prevent_caching(response)
+
+    for suffix in ("", "new", "availability", "content/", "content/new"):
+        app.add_url_rule(
+            "/feedback/" + suffix, view_func=old_link, defaults={"suffix": suffix}
+        )
 
     @app.cli.command("prune-feedback-abuse")
     def prune_feedback_abuse():
@@ -144,7 +162,7 @@ def render_requests(section, view, **context):
             COOKIE_NAME,
             g.feedback_signer.dumps(token),
             max_age=WINDOW,
-            path="/feedback/",
+            path="/requests/",
             secure=True,
             httponly=True,
             samesite="Strict",
@@ -235,7 +253,7 @@ def accept_write(db, action, duplicate_key):
         abort(status, "Feedback write limit reached. Try again later.")
 
 
-@feedback_bp.post("/requests")
+@feedback_bp.post("/")
 def submit():
     try:
         title = validated_text("title", TITLE_LIMIT)
@@ -274,7 +292,7 @@ def submit():
     )
 
 
-@feedback_bp.post("/requests/<int:request_id>/vote")
+@feedback_bp.post("/<int:request_id>/vote")
 def vote(request_id):
     options = listing_options()
     after = page_cursor()

@@ -162,7 +162,7 @@ async function checkVideoSubtitles(page) {
 }
 
 async function checkRequestsNavigation(page) {
-    const availability = origin + '/feedback/availability';
+    const availability = origin + '/requests/availability';
     const requestsLink = page.locator('.fradgifai-navbar').getByRole('link', { name: 'Requests' });
 
     step('shared Requests navigation when feedback is disabled');
@@ -175,7 +175,7 @@ async function checkRequestsNavigation(page) {
     await page.route(availability, (route) => route.fulfill({ status: 204 }));
     assert.equal((await page.goto(origin + '/static/autoindex/header.html')).status(), 200);
     await requestsLink.waitFor({ state: 'visible' });
-    assert.equal(await requestsLink.getAttribute('href'), '/feedback/');
+    assert.equal(await requestsLink.getAttribute('href'), '/requests/');
     await page.unroute(availability);
 }
 

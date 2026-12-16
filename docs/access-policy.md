@@ -44,17 +44,17 @@ Set `FRADGIFAI_OWNER_ADMIN_PRINCIPAL` to the exact authorised principal and `FRA
 
 ## Feature requests application contract
 
-`GET /feedback/` opens Requests at Features > Existing. The listing accepts
+`GET /requests/` opens Requests at Features > Existing. The listing accepts
 `status`, `sort` and `page` parameters and defaults to All and Newest on page 1.
 Old `after` cursor bookmarks map onto numbered pages. A `focus` request ID opens
 the page containing that published card. Unknown, hidden and deleted IDs return
-404. `GET /feedback/new` opens the submission form. `/feedback/content/` and
-`/feedback/content/new` are placeholders. The shared navbar shows Requests when
-the listener-only `GET /feedback/availability` returns 204.
+404. `GET /requests/new` opens the submission form. `/requests/content/` and
+`/requests/content/new` are placeholders. The shared navbar shows Requests when
+the listener-only `GET /requests/availability` returns 204. Old listener GET links under /feedback/ redirect with their query parameters.
 
-`POST /feedback/requests` accepts a title up to 120 characters and a description up
+`POST /requests/` accepts a title up to 120 characters and a description up
 to 2,000 characters. It redirects to the published card using the default sort and
-filter. `POST /feedback/requests/<id>/vote` votes on a published Pending or Approved
+filter. `POST /requests/<id>/vote` votes on a published Pending or Approved
 request and redirects with the current filter, sort and page. Forms require a
 matching CSRF token and feedback cookie. Invalid input returns 400, missing
 access or CSRF returns 403, an unavailable vote target returns 404, a duplicate
@@ -67,7 +67,7 @@ prefix. Apply the gateway policy to the whole prefix and establish the flag
 independently of client headers. Maintain gateway request limits, including for
 invalid attempts and clients that repeatedly request fresh cookies. The feedback
 cookie is host-only, Secure, HttpOnly, SameSite=Strict and scoped to
-`/feedback/`. It expires after one hour and carries only a random feedback
+`/requests/`. It expires after one hour and carries only a random feedback
 token. The application does not read the gateway cookie or record IP addresses
 or playback information for feedback.
 
@@ -100,10 +100,10 @@ visibility changes preserve the vote total. The submission timestamp is recorded
 once. Entering Implemented records the completion timestamp, and reopening
 clears it. Public dates are shown in UTC when known.
 
-From the private owner ingress, use `GET /admin/feedback` to view all requests,
+From the private owner ingress, use `GET /admin/requests` to view all requests,
 following `next_after` via `?after=<id>`. Obtain the owner cookie and CSRF token
 from `GET /admin/`. Send both the cookie and `X-CSRF-Token` for every change.
-Use `PATCH /admin/feedback/<id>` with a JSON object containing any of these
+Use `PATCH /admin/requests/<id>` with a JSON object containing any of these
 fields. Omitted fields retain their current values.
 
 - `status` accepts `pending`, `approved`, `rejected` or `implemented`.
@@ -115,7 +115,7 @@ fields. Omitted fields retain their current values.
   limit. Send `null` to clear it. The public link targets the Fradge26/fradgifai
   repository and appears for Approved and Implemented requests.
 
-The existing POST actions at `/admin/feedback/<id>/publish`, `/hide` and
+The existing POST actions at `/admin/requests/<id>/publish`, `/hide` and
 `/delete` still publish or restore, hide and delete respectively. Deletion
 removes the request and its vote total. Existing backups and unexpired abuse
 records follow their own retention. Moderation logs contain fixed action and

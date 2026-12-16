@@ -44,15 +44,15 @@ document.addEventListener("DOMContentLoaded", () => {
     const searchInput = searchForm.querySelector('input');
     const libraryLinks = navbar.querySelector('.navbar-start');
     // The same navigation is used on Flask pages and static directory listings.
-    fetch('/feedback/availability', { redirect: 'error' }).then(response => {
+    fetch('/requests/availability', { redirect: 'error' }).then(response => {
         if (response.status !== 204) {
             return;
         }
         const requestsLink = document.createElement('a');
         requestsLink.className = 'navbar-item navbar-requests';
-        requestsLink.href = '/feedback/';
+        requestsLink.href = '/requests/';
         requestsLink.textContent = 'Requests';
-        if (window.location.pathname.startsWith('/feedback/')) {
+        if (window.location.pathname.startsWith('/requests/')) {
             requestsLink.setAttribute('aria-current', 'page');
         }
         libraryLinks.querySelector('a:last-of-type').after(requestsLink);

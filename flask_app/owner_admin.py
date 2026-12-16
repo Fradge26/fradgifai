@@ -98,7 +98,7 @@ def rebuild():
     return jsonify(status="rebuilt")
 
 
-@owner_admin_bp.get("/feedback")
+@owner_admin_bp.get("/requests")
 def feedback_queue():
     with feedback_database() as db:
         rows = list_requests(db, page_cursor(), public=False)
@@ -108,7 +108,7 @@ def feedback_queue():
     )
 
 
-@owner_admin_bp.post("/feedback/<int:request_id>/<action>")
+@owner_admin_bp.post("/requests/<int:request_id>/<action>")
 def moderate_feedback(request_id, action):
     if request_id > MAX_ID or action not in {"publish", "hide", "delete"}:
         abort(404)
@@ -126,7 +126,7 @@ def moderate_feedback(request_id, action):
     return jsonify(status=action)
 
 
-@owner_admin_bp.patch("/feedback/<int:request_id>")
+@owner_admin_bp.patch("/requests/<int:request_id>")
 def update_feedback(request_id):
     if request_id > MAX_ID:
         abort(404)
