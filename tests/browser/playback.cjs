@@ -364,6 +364,7 @@ async function check() {
     assert.deepEqual(await readFile(await download.path()), bytes);
     await checkVideoSubtitles(page);
     await checkRequestsNavigation(page);
+    await require('./request-rows.cjs')(browser, origin, step);
     await checkDirectoryListings(page);
     step('no unexpected external requests');
     assert.equal(blockedOther, 0);
