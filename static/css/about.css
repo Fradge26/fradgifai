@@ -1,0 +1,11 @@
+.content.home-content.about {
+    max-width: 70ch;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+.about a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+}

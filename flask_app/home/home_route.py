@@ -32,6 +32,11 @@ latest_cache = {}
 latest_locks = {library: Lock() for library in LIBRARIES}
 
 
+@home_bp.get("/about")
+def about():
+    return render_template("about.html")
+
+
 @home_bp.route("/")
 def homepage():
     if {"q", "type", "page"} & request.args.keys():

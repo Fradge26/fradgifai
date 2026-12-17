@@ -1,0 +1,107 @@
+<h1>About Fradgify</h1>
+
+<p>I wrote Fradgify so that when I said to a friend, “You really ought to hear
+this record,” I could follow up with a link. There is a small risk that they
+will listen to it and tell me what they think.</p>
+
+<p>It’s a private media library for friends. I host it and look after it myself.
+Come in, put something on. It’s free, there’s no account to set up and nobody
+has bought the right to interrupt the quiet bit. I have no commercial plans
+for the place.</p>
+
+<p>One thing I miss about the early internet is turning up at somebody’s
+website and finding out, in considerable detail, what they were like. Anyone
+could put up a shelf. Nobody could make them alphabetise it. A little of that
+anarchy seems worth keeping.</p>
+
+<p>I like owning a copy of a record, keeping it on a disk I control and using
+open-source software to play it. I can cancel a subscription in an afternoon.
+I’d rather spend the afternoon rearranging the shelves and still have the
+records in the morning.</p>
+
+<h2>The material conditions of production</h2>
+
+<p>At our disposal is the considerable computational might of an Intel Core
+i5-4440 and 32 GB of DDR3. Somewhere in that allocation we have found room
+for the sheet music.</p>
+
+<p>The shelves are ordinary folders. Python code reads filenames and, with
+<a href="https://mutagen.readthedocs.io/" rel="noreferrer">Mutagen</a>, the tags
+inside MP3s. That gives us a searchable catalogue. When you ask for a page,
+<a href="https://flask.palletsprojects.com/" rel="noreferrer">Flask</a> takes
+the request and Jinja fills in an HTML template. Bulma helps fit the result
+on your phone.</p>
+
+<p>Press play and the browser asks the web server for the music itself.
+It can ask for just part of a file, which is handy if you’re only here for
+the saxophone solo. Thanks to the people who built
+<a href="https://httpd.apache.org/" rel="noreferrer">Apache</a>,
+<a href="https://howlerjs.com/" rel="noreferrer">Howler.js</a> and the rest
+of this open-source machinery, my contribution to the problem of digital
+audio could largely consist of deciding where to put the button.</p>
+
+<h2>FradgifAI — the dark software factory</h2>
+
+<p>I used to be able to tell you why I’d put the button there. These days
+I might have to look it up.</p>
+
+<p>FradgifAI is an experiment in handing over the writing of Fradgify to
+software agents. I owe the factory image to Marek Poliks, the
+<a href="https://podcasts.apple.com/us/search?term=Disintegrator%20Marek%20Poliks" rel="noreferrer"><cite>Disintegrator</cite> podcast</a>
+and <cite>The Superdark Factory</cite>. If a factory can run with the lights
+off, at what point does turning them back on cease to help the proprietor
+understand what’s going on?</p>
+
+<p>Here’s what happens today. I choose which GitHub issues are eligible for
+work and set their priority. The automated pipeline picks an admitted issue
+and assigns an agent to change the code and write regression tests. Continuous
+integration runs the checks. A separate reviewer examines the change against
+the previous version and the ticket. If a test fails or the reviewer finds a
+blocking problem, the work goes back for repairs and another round of checks.
+A passing change that clears review can be integrated into <code>develop</code>
+for nightly use.</p>
+
+<p>That whole process can leave a beautifully legible paper trail. I can
+inspect every line of code, read every ticket and still struggle to predict
+what moving the button will do to somebody who uses the site with a keyboard.
+Transparency is a property of the record. Intelligibility depends in part on
+how many evenings I have free.</p>
+
+<p>My job is drifting from author towards observer, curator and occasional
+interventionist. I still choose the work and decide what gets a stable
+release. Whether the factory could eventually choose its own jobs and carry
+on without me is an open question. For now it has to wait for me to read
+the complaints.</p>
+
+<h2>Slopageddon</h2>
+
+<p>Suppose one friend asks for a shuffle button for the entire library.
+Another insists that the movements of a symphony must stay together.
+A third would like to be surprised by the second movement of something
+occasionally. I’m inclined to let all three make their case.</p>
+
+<p>Give that a few years. Does the resulting player fit this particular
+group of friends like a glove? Does it have nine incompatible definitions
+of “next” and a body of technical debt that nobody can explain? I’d be
+interested in either result. I suspect we could manage both.</p>
+
+<p>Perhaps that’s how a website gets a personality. Somebody makes a request,
+an agent interprets it, an old decision rules out the obvious solution and
+a peculiar compromise becomes the thing everyone misses when it goes away.
+Who designed that?</p>
+
+<p id="about-requests" hidden>
+    <a href="{{ url_for('feedback.new') }}">Suggest a feature</a>,
+    <a href="{{ url_for('feedback.new_content') }}">request some media</a>
+    or <a href="{{ url_for('feedback.index') }}">read and vote on existing ideas</a>.
+    Requests are visible to other visitors immediately. Leave personal details out.
+</p>
+
+<p>When Requests is open, the feature form takes complaints and questionable ideas too.
+Tell me what you were trying to do. I read the requests and can turn a
+suggestion into a development issue. Media requests help me decide what to add to the library.
+You’re participating in the experiment, and you have no particular obligation
+to be sensible.</p>
+
+<p>The factory is operational. The lights are gradually being switched off.
+The proprietor retains exclusive merge rights to <code>master</code>.</p>

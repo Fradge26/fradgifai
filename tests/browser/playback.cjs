@@ -169,6 +169,10 @@ async function checkRequestsNavigation(page) {
     await page.route(availability, (route) => route.fulfill({ status: 503 }));
     await Promise.all([page.waitForResponse(availability), page.goto(origin)]);
     assert.equal(await requestsLink.count(), 0);
+    const about = page.locator('.fradgifai-navbar').getByRole('link', { name: 'About' });
+    await Promise.all([page.waitForResponse(availability), about.click()]);
+    await page.waitForURL(origin + '/about');
+    assert.equal(await page.locator('#about-requests').isHidden(), true);
     await page.unroute(availability);
 
     step('shared Requests navigation in the static directory header');
@@ -176,6 +180,16 @@ async function checkRequestsNavigation(page) {
     assert.equal((await page.goto(origin + '/static/autoindex/header.html')).status(), 200);
     await requestsLink.waitFor({ state: 'visible' });
     assert.equal(await requestsLink.getAttribute('href'), '/requests/');
+
+    step('open About from the narrow directory menu with the keyboard');
+    const viewport = page.viewportSize();
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.locator('.navbar-burger').press('Enter');
+    await about.press('Enter');
+    await page.waitForURL(origin + '/about');
+    await page.locator('#about-requests').waitFor({ state: 'visible' });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    await page.setViewportSize(viewport);
     await page.unroute(availability);
 }
 
