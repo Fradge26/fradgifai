@@ -85,32 +85,9 @@
             </div>
             <button class="button" type="submit">Apply</button>
         </form>
-        <div class="request-cards">
+        <div class="request-rows">
             {% for item in requests %}
-            <article class="request-card" id="request-{{ item.id }}" tabindex="-1">
-                <h3><a href="{{ url_for(listing, focus=item.id, _anchor='request-' ~ item.id) }}">{{ item.title }}</a></h3>
-                {% include 'request_details.html' %}
-                <p><span class="request-status request-status-{{ item.status }}">Status: {{ item.status|capitalize }}</span></p>
-                {% if item.submitted_at %}
-                    <p>Submitted <time datetime="{{ item.submitted_at }}">{{ item.submitted_at[:10] }}</time></p>
-                {% endif %}
-                {% if item.status in ('implemented','fulfilled') and item.completed_at %}
-                    <p>Completed <time datetime="{{ item.completed_at }}">{{ item.completed_at[:10] }}</time></p>
-                {% endif %}
-                {% if item.owner_response %}
-                    <p class="request-text"><strong>Owner response</strong><br>{{ item.owner_response }}</p>
-                {% endif %}
-                {% if item.github_issue and item.status in ('approved', 'implemented') %}
-                    <p>GitHub issue <a href="https://github.com/Fradge26/fradgifai/issues/{{ item.github_issue }}">#{{ item.github_issue }}</a></p>
-                {% endif %}
-                <p>{{ item.votes }} {{ 'vote' if item.votes == 1 else 'votes' }}</p>
-                {% if item.status in votable_statuses %}
-                <form method="post" action="{{ url_for('feedback.vote', request_id=item.id, **options) }}">
-                    <input type="hidden" name="csrf" value="{{ csrf }}">
-                    <button class="button" type="submit" aria-label="Vote for {{ item.title }}">Vote</button>
-                </form>
-                {% endif %}
-            </article>
+            {% include 'request_row.html' %}
             {% else %}
                 {% if section == 'content' %}
                     <p>No content requests {{ 'match these filters' if options.q or options.category != 'all' or options.status != 'all' else 'yet' }}.

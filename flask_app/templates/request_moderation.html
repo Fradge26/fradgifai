@@ -1,0 +1,22 @@
+<div class="buttons">
+    {% set done = 'implemented' if item.category == 'feature' else 'fulfilled' %}
+    {% for value, label in [('approved','Approve'),('rejected','Reject'),('pending','Reopen'),(done,'Mark ' ~ done|capitalize)] %}
+        {% if item.status != value %}<button class="button" data-status="{{ value }}">{{ label }}</button>{% endif %}
+    {% endfor %}
+</div>
+<form method="post">
+    <label>Public owner response<textarea class="textarea" maxlength="2000" name="owner_response">{{ item.owner_response or '' }}</textarea></label>
+    {% if item.category == 'feature' %}
+    <label>GitHub issue number<input class="input" inputmode="numeric" pattern="[1-9][0-9]{0,14}" name="github_issue" value="{{ item.github_issue or '' }}"></label>
+    {% endif %}
+    <button class="button is-link">Save details</button>
+</form>
+<div class="buttons">
+    {% if item.state == 'published' %}
+    <button class="button" data-action="hide">Hide</button>
+    {% else %}
+    <button class="button" data-action="publish">{{ 'Restore' if item.state == 'hidden' else 'Publish' }}</button>
+    {% endif %}
+    <button class="button is-danger is-outlined" data-action="delete">Delete</button>
+</div>
+<p role="alert"></p>

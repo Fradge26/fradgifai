@@ -88,7 +88,8 @@ def test_feedback_moderation_and_voting(feedback, monkeypatch):
     assert parse_qs(destination.query) == {"result": ["submitted"], "focus": ["1"]}
     assert destination.fragment == "request-1"
     page = listener(feedback, "GET", submission.location).data
-    assert b'id="request-1"' in page
+    assert row_ids(page) == [1]
+    assert re.search(rb'<details class="request-row"\s+open', page)
     assert b"published with Pending status" in page
     assert b"Status: Pending" in page
     assert b"&lt;script&gt;unsafe&lt;/script&gt;" in page
@@ -406,8 +407,8 @@ def test_feedback_availability(feedback, monkeypatch):
     assert b">Feature requests</a>" not in feedback.get("/").data
 
 
-def card_ids(page):
-    pattern = rb'<article class="request-card" id="request-(\d+)"'
+def row_ids(page):
+    pattern = rb'<div class="request-body" id="request-(\d+)"'
     return [int(i) for i in re.findall(pattern, page)]
 
 
@@ -428,11 +429,11 @@ def test_legacy_pagination_bookmark(feedback):
     expected_ids = list(range(PAGE_SIZE + 1, 2 * PAGE_SIZE + 1))
     response = listener(feedback, "GET", bookmark)
     assert response.status_code == 200
-    assert card_ids(response.data) == expected_ids
+    assert row_ids(response.data) == expected_ids
 
     next_url = f"/requests/?after={2 * PAGE_SIZE}"
     assert f'href="{next_url}">Next page'.encode() in response.data
-    assert card_ids(listener(feedback, "GET", next_url).data) == [2 * PAGE_SIZE + 2]
+    assert row_ids(listener(feedback, "GET", next_url).data) == [2 * PAGE_SIZE + 2]
 
     vote_path = re.search(rb'action="(/requests/\d+/vote\?[^"]+)"', response.data)
     assert vote_path is not None
@@ -444,7 +445,7 @@ def test_legacy_pagination_bookmark(feedback):
     )
     assert response.status_code == 303
     result = listener(feedback, "GET", response.location)
-    assert card_ids(result.data) == expected_ids
+    assert row_ids(result.data) == expected_ids
     assert b"Your vote was recorded." in result.data
 
 
@@ -472,15 +473,15 @@ def test_filter_order_and_pagination(feedback):
 
     listing = "/requests/?status=approved&sort=votes"
     first = listener(feedback, "GET", listing).data
-    assert card_ids(first) == [90, *range(PAGE_SIZE + 1, 2, -1)]
+    assert row_ids(first) == [90, *range(PAGE_SIZE + 1, 2, -1)]
     assert b"/requests/?status=approved&amp;sort=votes&amp;page=2" in first
     assert b"Private example" not in first and b"Deleted example" not in first
     second = listener(feedback, "GET", listing + "&page=2").data
-    assert card_ids(second) == [2, 1, 91]
+    assert row_ids(second) == [2, 1, 91]
     assert b"Previous page" in second and b"Next page" not in second
     newest = listener(feedback, "GET", "/requests/?status=approved").data
-    assert card_ids(newest)[:3] == [91, 90, PAGE_SIZE + 1]
-    assert card_ids(listener(feedback, "GET", "/requests/?focus=1").data)[-1] == 1
+    assert row_ids(newest)[:3] == [91, 90, PAGE_SIZE + 1]
+    assert row_ids(listener(feedback, "GET", "/requests/?focus=1").data)[-1] == 1
     for request_id in (93, 94):
         response = listener(feedback, "GET", f"/requests/?focus={request_id}")
         assert response.status_code == 404
@@ -570,6 +571,7 @@ def test_content(feedback, category, fields):
     assert result.location.startswith("/requests/content/")
     page = listener(feedback, "GET", result.location).data
     assert b"Test piece" in page
+    assert re.search(rb'<details class="request-row"\s+open', page)
     for value in fields.values():
         assert value.encode() in page
     assert b"Test piece" not in listener(feedback, "GET").data
@@ -616,6 +618,8 @@ def test_manage_requests(feedback):
     submit(feedback, token, title="Feature title")
     page = owner(feedback, "GET", path)
     assert page.cache_control.no_store
+    assert page.data.count(b'<details class="request-row request-owner"') == 2
+    assert b'data-url="/admin/requests/1"' in page.data
     assert b"Mark Fulfilled" in page.data and b"Mark Implemented" in page.data
     assert page.data.count(b'name="github_issue"') == 1
     filtered = owner(
@@ -670,9 +674,9 @@ def test_content_pages_and_vote_feedback(feedback):
         )
     path = "/requests/content/?category=film&q=film&sort=votes"
     page = listener(feedback, "GET", path)
-    assert len(card_ids(page.data)) == PAGE_SIZE
+    assert len(row_ids(page.data)) == PAGE_SIZE
     assert b"page=2" in page.data and b"q=film" in page.data
-    assert card_ids(listener(feedback, "GET", path + "&page=2").data) == [1]
+    assert row_ids(listener(feedback, "GET", path + "&page=2").data) == [1]
     assert vote(feedback, token).status_code == 303
     duplicate = vote(feedback, token)
     assert duplicate.status_code == 409

@@ -47,15 +47,16 @@ Set `FRADGIFAI_OWNER_ADMIN_PRINCIPAL` to the exact authorised principal and `FRA
 `GET /requests/` opens Requests at Features > Existing. The listing accepts
 `status`, `sort` and `page` parameters and defaults to All and Newest on page 1.
 Old `after` cursor bookmarks map onto numbered pages. A `focus` request ID opens
-the page containing that published card. Unknown, hidden and deleted IDs return
-404. `GET /requests/new` opens the submission form. `/requests/content/` and
+the page containing that published request and expands its row.
+Each row can be toggled independently without JavaScript. Unknown, hidden and
+deleted IDs return 404. `GET /requests/new` opens the submission form. `/requests/content/` and
 `/requests/content/new` support browsing and submission. Posting to
 /requests/content/ publishes a Pending request. Filter by category, status and
 q, with the same sorting and paging as features. Both lists support text search.
 The shared navbar shows Requests when the listener-only `GET /requests/availability` returns 204. Old listener GET links under /feedback/ redirect with their query parameters.
 
 `POST /requests/` accepts a title up to 120 characters and a description up
-to 2,000 characters. It redirects to the published card using the default sort and
+to 2,000 characters. It redirects to the expanded request using the default sort and
 filter. `POST /requests/<id>/vote` votes on a published Pending or Approved
 request and redirects with the current filter, sort and page. Forms require a
 matching CSRF token and feedback cookie. Invalid input returns 400, missing
