@@ -170,6 +170,7 @@ async function checkRequestsNavigation(page) {
     await Promise.all([page.waitForResponse(availability), page.goto(origin)]);
     assert.equal(await requestsLink.count(), 0);
     const about = page.locator('.fradgifai-navbar').getByRole('link', { name: 'About' });
+    assert.equal(await page.locator('.navbar-start > a:last-of-type').getAttribute('href'), '/about');
     await Promise.all([page.waitForResponse(availability), about.click()]);
     await page.waitForURL(origin + '/about');
     assert.equal(await page.locator('#about-requests').isHidden(), true);
@@ -181,10 +182,13 @@ async function checkRequestsNavigation(page) {
     await requestsLink.waitFor({ state: 'visible' });
     assert.equal(await requestsLink.getAttribute('href'), '/requests/');
 
+    assert.equal(await page.locator('.navbar-requests + a[href="/about"] + .navbar-search-toggle').count(), 1);
+
     step('open About from the narrow directory menu with the keyboard');
     const viewport = page.viewportSize();
     await page.setViewportSize({ width: 360, height: 640 });
     await page.locator('.navbar-burger').press('Enter');
+    assert.equal(await page.locator('.navbar-start > a:last-of-type').getAttribute('href'), '/about');
     await about.press('Enter');
     await page.waitForURL(origin + '/about');
     await page.locator('#about-requests').waitFor({ state: 'visible' });

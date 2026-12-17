@@ -1,44 +1,74 @@
 <h1>About Fradgify</h1>
 
-<p>I wrote Fradgify so that when I said to a friend, “You really ought to hear
-this record,” I could follow up with a link. There is a small risk that they
-will listen to it and tell me what they think.</p>
+<p>Fradgify is a privately run, independent media library founded on the
+increasingly radical proposition that somebody who owns a record ought to
+be able to listen to it.</p>
 
-<p>It’s a private media library for friends. I host it and look after it myself.
-Come in, put something on. It’s free, there’s no account to set up and nobody
-has bought the right to interrupt the quiet bit. I have no commercial plans
-for the place.</p>
+<p>It’s free for friends. Come in, put something on. There’s music, films,
+television and sheet music, should you wish to do the work yourself.
+There’s no account to set up, no subscription and nobody has bought the
+right to interrupt the quiet bit. The annual business of congratulating
+you on your taste in music has been left to Spotify. Fradgify has no
+commercial ambitions whatsoever.</p>
 
-<p>One thing I miss about the early internet is turning up at somebody’s
-website and finding out, in considerable detail, what they were like. Anyone
-could put up a shelf. Nobody could make them alphabetise it. A little of that
-anarchy seems worth keeping.</p>
+<p>Half the pleasure of rummaging about in somebody else’s collection is
+finding something neither of you knew was there. The other half is sending
+a friend a link with “You really ought to hear this record”. There is a
+small risk that they will listen to it and tell you what they think.</p>
 
-<p>I like owning a copy of a record, keeping it on a disk I control and using
-open-source software to play it. I can cancel a subscription in an afternoon.
-I’d rather spend the afternoon rearranging the shelves and still have the
-records in the morning.</p>
+<p>In the early days of the internet you could turn up at somebody’s
+website and find out, in considerable detail, what they were like. Anyone
+could put up a shelf. Nobody could make them alphabetise it. A little of
+that anarchy seems worth keeping. So do the records. Keep a copy, back it
+up and a change of heart at a streaming service needn’t leave a gap on
+the shelf.</p>
 
 <h2>The material conditions of production</h2>
 
-<p>At our disposal is the considerable computational might of an Intel Core
-i5-4440 and 32 GB of DDR3. Somewhere in that allocation we have found room
-for the sheet music.</p>
+<p>The computer is of an age at which it would be unkind to ask it to
+remember what it cost. It has survived several quite authoritative
+pronouncements to the effect that it is obsolete. It has lately taken
+on the sheet music.</p>
 
-<p>The shelves are ordinary folders. Python code reads filenames and, with
-<a href="https://mutagen.readthedocs.io/" rel="noreferrer">Mutagen</a>, the tags
-inside MP3s. That gives us a searchable catalogue. When you ask for a page,
+<p>Presiding over the operation is
+<a href="https://en.wikipedia.org/wiki/Tux_(mascot)" rel="noreferrer">Tux</a>,
+penguin and spiritual figurehead.
+<a href="https://www.proxmox.com/en/products/proxmox-virtual-environment/overview" rel="noreferrer">Proxmox</a>
+allows the old thing to pass itself off as several computers.
+<a href="https://ubuntu.com/" rel="noreferrer">Ubuntu</a> supplies the operating
+system, with <a href="https://www.kernel.org/" rel="noreferrer">Linux</a> at
+its core. <a href="https://nginxproxymanager.com/" rel="noreferrer">Nginx Proxy Manager</a>
+directs incoming requests to the right server.
+<a href="https://altcha.org/" rel="noreferrer">ALTCHA</a> helps distinguish
+human visitors from the sort of machinery employed here to write software.</p>
+
+<p>The shelves are ordinary folders.
+<a href="https://httpd.apache.org/" rel="noreferrer">Apache</a> lists their
+contents and serves the files. A little
+<a href="https://www.python.org/" rel="noreferrer">Python</a> reads filenames
+and, with <a href="https://mutagen.readthedocs.io/" rel="noreferrer">Mutagen</a>,
+the tags inside MP3s. That gives us a searchable catalogue.
+<a href="https://python-pillow.org/" rel="noreferrer">Pillow</a> makes small
+copies of the album covers. When you ask for a page,
 <a href="https://flask.palletsprojects.com/" rel="noreferrer">Flask</a> takes
-the request and Jinja fills in an HTML template. Bulma helps fit the result
-on your phone.</p>
+the request and <a href="https://jinja.palletsprojects.com/" rel="noreferrer">Jinja</a>
+fills in an HTML template. The style sheets from
+<a href="https://bulma.io/" rel="noreferrer">Bulma</a> help fit the result on your phone.</p>
 
-<p>Press play and the browser asks the web server for the music itself.
-It can ask for just part of a file, which is handy if you’re only here for
-the saxophone solo. Thanks to the people who built
-<a href="https://httpd.apache.org/" rel="noreferrer">Apache</a>,
-<a href="https://howlerjs.com/" rel="noreferrer">Howler.js</a> and the rest
-of this open-source machinery, my contribution to the problem of digital
-audio could largely consist of deciding where to put the button.</p>
+<p>In the browser, <a href="https://howlerjs.com/" rel="noreferrer">Howler.js</a>
+plays the records, <a href="https://moviplayer.com/" rel="noreferrer">Movi Player</a>
+shows the films and <a href="https://mozilla.github.io/pdf.js/" rel="noreferrer">PDF.js</a>
+lays out the sheet music. For rehearsals,
+<a href="https://ffmpeg.org/" rel="noreferrer">FFmpeg</a> generates test recordings
+and <a href="https://playwright.dev/" rel="noreferrer">Playwright</a> operates
+the browser. <a href="https://git-scm.com/" rel="noreferrer">Git</a> keeps a
+history of the alterations, including the ones subsequently denied.</p>
+
+<p>Particular thanks are due to the free and open-source software community.
+Somebody wrote the code, somebody documented it and somebody has spent
+successive Sunday afternoons finding out why it won’t work on a computer
+as old as this one. Thanks to them, my contribution to the problem of
+digital audio could largely consist of deciding where to put the button.</p>
 
 <h2>FradgifAI — the dark software factory</h2>
 
@@ -46,13 +76,20 @@ audio could largely consist of deciding where to put the button.</p>
 I might have to look it up.</p>
 
 <p>FradgifAI is an experiment in handing over the writing of Fradgify to
-software agents. I owe the factory image to Marek Poliks, the
-<a href="https://podcasts.apple.com/us/search?term=Disintegrator%20Marek%20Poliks" rel="noreferrer"><cite>Disintegrator</cite> podcast</a>
-and <cite>The Superdark Factory</cite>. If a factory can run with the lights
+software agents. I owe the factory image to Marek Poliks’s
+<a href="https://podcasts.apple.com/us/podcast/53-darkness-marek-solo-episode/id1716416573?i=1000803829008" rel="noreferrer">episode of <cite>Disintegrator</cite> on darkness</a>
+and the paper he co-wrote,
+<a href="https://superdark.antikythera.org/" rel="noreferrer"><cite>The Superdark Factory</cite></a>.
+If a factory can run with the lights
 off, at what point does turning them back on cease to help the proprietor
 understand what’s going on?</p>
 
-<p>Here’s what happens today. I choose which GitHub issues are eligible for
+<p>The factory also patronises two commercial establishments.
+<a href="https://github.com/" rel="noreferrer">GitHub</a> houses the code,
+keeps the issue list and runs the automated checks.
+<a href="https://openai.com/codex/" rel="noreferrer">Codex</a> writes software.</p>
+
+<p>I choose which issues are eligible for
 work and set their priority. The automated pipeline picks an admitted issue
 and assigns an agent to change the code and write regression tests. Continuous
 integration runs the checks. A separate reviewer examines the change against
@@ -60,6 +97,11 @@ the previous version and the ticket. If a test fails or the reviewer finds a
 blocking problem, the work goes back for repairs and another round of checks.
 A passing change that clears review can be integrated into <code>develop</code>
 for nightly use.</p>
+
+<p>In issue #40 I asked for filenames ending in upper-case <code>.MP3</code>
+to be recognised. This occasioned a protracted disagreement between two
+artificial intelligences over which album was entitled to which cover.
+Neither had been asked about album artwork.</p>
 
 <p>That whole process can leave a beautifully legible paper trail. I can
 inspect every line of code, read every ticket and still struggle to predict
@@ -79,6 +121,10 @@ the complaints.</p>
 Another insists that the movements of a symphony must stay together.
 A third would like to be surprised by the second movement of something
 occasionally. I’m inclined to let all three make their case.</p>
+
+<p>There is no commercial incentive to improve the user experience and no
+particular reason to assume that the proprietor’s friends will exercise
+good judgement. These are considered favourable experimental conditions.</p>
 
 <p>Give that a few years. Does the resulting player fit this particular
 group of friends like a glove? Does it have nine incompatible definitions
@@ -105,3 +151,5 @@ to be sensible.</p>
 
 <p>The factory is operational. The lights are gradually being switched off.
 The proprietor retains exclusive merge rights to <code>master</code>.</p>
+
+<p><small><em>This account of the progressive disappearance of the human author was written by the factory.</em></small></p>

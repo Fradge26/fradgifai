@@ -57,7 +57,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (window.location.pathname.startsWith('/requests/')) {
             requestsLink.setAttribute('aria-current', 'page');
         }
-        libraryLinks.querySelector('a:last-of-type').after(requestsLink);
+        libraryLinks.querySelector('a[href="/about"]').before(requestsLink);
     }).catch(() => {
         // Keep the link hidden if feedback availability cannot be checked.
     });
