@@ -174,6 +174,10 @@ async function checkRequestsNavigation(page) {
     await Promise.all([page.waitForResponse(availability), about.click()]);
     await page.waitForURL(origin + '/about');
     assert.equal(await page.locator('#about-requests').isHidden(), true);
+    const notes = page.locator('.fradgifai-navbar').getByRole('link', { name: 'Release Notes' });
+    await notes.click();
+    await page.waitForURL(origin + '/releases');
+    await page.getByRole('heading', { name: 'Release Notes' }).waitFor();
     await page.unroute(availability);
 
     step('shared Requests navigation in the static directory header');
@@ -182,7 +186,7 @@ async function checkRequestsNavigation(page) {
     await requestsLink.waitFor({ state: 'visible' });
     assert.equal(await requestsLink.getAttribute('href'), '/requests/');
 
-    assert.equal(await page.locator('.navbar-requests + a[href="/about"] + .navbar-search-toggle').count(), 1);
+    assert.equal(await page.locator('.navbar-requests + a[href="/releases"] + a[href="/about"] + .navbar-search-toggle').count(), 1);
 
     step('open About from the narrow directory menu with the keyboard');
     const viewport = page.viewportSize();
@@ -192,6 +196,13 @@ async function checkRequestsNavigation(page) {
     await about.press('Enter');
     await page.waitForURL(origin + '/about');
     await page.locator('#about-requests').waitFor({ state: 'visible' });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    step('open Release Notes from the narrow menu with the keyboard');
+    await page.locator('.navbar-burger').press('Enter');
+    await notes.press('Enter');
+    await page.waitForURL(origin + '/releases');
+    await page.locator('article section h2 a').press('Enter');
+    assert.ok(new URL(page.url()).hash.startsWith('#release-'));
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
     await page.setViewportSize(viewport);
     await page.unroute(availability);

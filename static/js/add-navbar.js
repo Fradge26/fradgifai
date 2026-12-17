@@ -26,6 +26,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 <a class="navbar-item" href="/media/tv/">TV</a>
                 <a class="navbar-item" href="/media/music/complete/">Music</a>
                 <a class="navbar-item" href="/media/sheets/">Sheet Music</a>
+                <a class="navbar-item" href="/releases">Release Notes</a>
                 <a class="navbar-item" href="/about">About</a>
                 <button class="navbar-item navbar-search-toggle" type="button" aria-label="Search"
                         aria-expanded="false" aria-controls="navbar-search">
@@ -57,7 +58,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (window.location.pathname.startsWith('/requests/')) {
             requestsLink.setAttribute('aria-current', 'page');
         }
-        libraryLinks.querySelector('a[href="/about"]').before(requestsLink);
+        libraryLinks.querySelector('a[href="/releases"]').before(requestsLink);
     }).catch(() => {
         // Keep the link hidden if feedback availability cannot be checked.
     });
