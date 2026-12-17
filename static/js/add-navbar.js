@@ -26,6 +26,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 <a class="navbar-item" href="/media/tv/">TV</a>
                 <a class="navbar-item" href="/media/music/complete/">Music</a>
                 <a class="navbar-item" href="/media/sheets/">Sheet Music</a>
+                <a class="navbar-item" href="/about">About</a>
                 <button class="navbar-item navbar-search-toggle" type="button" aria-label="Search"
                         aria-expanded="false" aria-controls="navbar-search">
                     <img src="/static/icons/search_material_symbols_outlined_24.svg" alt="" width="24" height="24">
@@ -48,6 +49,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (response.status !== 204) {
             return;
         }
+        document.getElementById("about-requests")?.removeAttribute("hidden");
         const requestsLink = document.createElement('a');
         requestsLink.className = 'navbar-item navbar-requests';
         requestsLink.href = '/requests/';

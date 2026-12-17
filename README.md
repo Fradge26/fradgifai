@@ -8,6 +8,13 @@
 
 See [the development bootstrap](docs/development.md#ubuntu-2604-development-bootstrap) for the pinned runtime and isolated sessions.
 
+## About
+
+The shared navbar links to `/about`. Edit the essay in
+`flask_app/templates/about-article.html`. The layout lives in `about.html`.
+The navbar's existing availability check also reveals the essay's submission
+links when Requests is enabled.
+
 ## Requests
 
 Open **Requests** from the listener navigation to browse, submit and vote.
