@@ -9,6 +9,7 @@ def configured_path(variable, default):
 
 APP_ROOT = Path(__file__).resolve().parent.parent
 FLASK_APP_DIR = APP_ROOT / "flask_app"
+RELEASES_DIR = FLASK_APP_DIR / "releases"
 STATIC_DIR = APP_ROOT / "static"
 MEDIA_DIR = configured_path("FRADGIFAI_MEDIA_DIR", (APP_ROOT / "media").resolve())
 MUSIC_DIR_REL = Path("media") / "music" / "complete"

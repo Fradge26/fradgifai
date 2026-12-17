@@ -16,6 +16,7 @@ from ..paths import (
 )
 from ..search import private_search_response, search_context
 from . import home_bp
+from .release_notes import load_releases
 
 AUDIO_EXT = {".mp3"}
 SHEET_EXT = {".pdf"}
@@ -30,6 +31,11 @@ LIBRARIES = {
 LATEST_TTL = 60
 latest_cache = {}
 latest_locks = {library: Lock() for library in LIBRARIES}
+
+
+@home_bp.get("/releases")
+def releases():
+    return render_template("releases.html", releases=load_releases())
 
 
 @home_bp.get("/about")

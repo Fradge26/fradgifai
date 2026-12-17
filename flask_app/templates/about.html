@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>About | Fradgify</title>
+    <title>{% block title %}About{% endblock %} | Fradgify</title>
     {% include "favicon.html" %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/homepage.min.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/about.css') }}">
@@ -13,7 +13,7 @@
 <body>
     <main class="content home-content about">
         <article>
-            {% include "about-article.html" %}
+            {% block article %}{% include "about-article.html" %}{% endblock %}
         </article>
     </main>
 </body>
