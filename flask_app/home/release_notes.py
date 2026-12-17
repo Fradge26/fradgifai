@@ -59,7 +59,7 @@ def load_releases():
         if paths.unlinked_regular_file(path):
             try:
                 releases.append(parse_release(path))
-            except (OSError, ValueError):
+            except OSError, ValueError:
                 continue
     releases.sort(key=lambda note: (note["day"], note["number"]), reverse=True)
     return releases
