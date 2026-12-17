@@ -13,6 +13,19 @@ async function disclosureState(session) {
 module.exports = async function checkRequestRows(browser, origin, step) {
     step('render request fixtures');
     const pages = JSON.parse(execFileSync('/opt/venv/bin/python', ['tests/browser/request_pages.py']));
+    step('Requests has no underline after navbar navigation');
+    const navigation = await browser.newPage();
+    await navigation.route(origin + '/requests/availability', route => route.fulfill({ status: 204 }));
+    await navigation.route(origin + '/requests/', route => route.fulfill({
+        contentType: 'text/html', body: pages['/requests/'],
+    }));
+    await navigation.goto(origin + '/static/autoindex/header.html');
+    await navigation.locator('.navbar-requests').click();
+    await navigation.waitForURL(origin + '/requests/');
+    const current = navigation.locator('.navbar-requests[aria-current="page"]');
+    assert.equal(await current.evaluate(link => getComputedStyle(link).textDecorationLine), 'none');
+    await navigation.close();
+
     for (const [path, body] of Object.entries(pages)) {
         const owner = path.startsWith('/admin/');
         const page = await browser.newPage({ javaScriptEnabled: owner, hasTouch: true });
