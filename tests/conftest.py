@@ -26,7 +26,7 @@ def backend(tmp_path, monkeypatch):
     monkeypatch.setattr(home_route, "MEDIA_DIR", media)
     monkeypatch.setattr(video, "MEDIA_DIR", media)
     monkeypatch.setattr(pdf, "MEDIA_DIR", media)
-    monkeypatch.setattr(music, "MUSIC_DIR", media / "music/complete")
+    monkeypatch.setattr(music, "MUSIC_DIR", media / "music")
     monkeypatch.setattr(paths, "ALBUMS_JSON_PATH", catalog)
     monkeypatch.setattr(paths, "catalog_override", str(catalog))
     monkeypatch.setattr(main, "ALBUM_ART_DIR", art)

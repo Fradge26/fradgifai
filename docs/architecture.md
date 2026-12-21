@@ -53,7 +53,7 @@ The baseline tag remains unchanged. Legacy Mode is maintained in the current app
 | Setting | Source and effect |
 | --- | --- |
 | Application root | `Path(__file__).resolve().parent.parent` in [paths.py](../flask_app/paths.py). All main music/state paths derive from the checkout. |
-| Media | `media/` holds the inherited libraries. Player and indexer use `media/music/complete/`. HTTP URLs assume a same-origin root mount. |
+| Media | `media/` holds the inherited libraries. Player and indexer use `media/music/`. HTTP URLs assume a same-origin root mount. |
 | Catalog and artwork | Flask writes `static/json/albums.json` and generated files under `static/album-art/`. The fallback JPEG is tracked. No app configuration separates writable state from static assets. |
 | Python | `pyproject.toml` declares the Python requirement and runtime dependencies. `uv.lock` pins their resolution. The legacy WSGI wrappers refer to a Python 3.10 site-packages path. |
 | Local entry point | `flask_app.main:app`. Direct module execution enables debug mode. See [development](development.md) for the local CLI command. |

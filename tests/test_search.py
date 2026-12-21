@@ -64,13 +64,13 @@ def test_global_search_links_use_the_existing_viewers(
 ):
     album_track(
         tmp_path,
-        "music/complete/Café & set/02 Lower.mp3",
+        "music/Café & set/02 Lower.mp3",
         "Fixture <Artist>",
         "Café Album",
     )
     album_track(
         tmp_path,
-        "music/complete/Café & set/01 Upper.MP3",
+        "music/Café & set/01 Upper.MP3",
         "Upper Artist",
         "Upper Album",
     )
@@ -79,7 +79,7 @@ def test_global_search_links_use_the_existing_viewers(
     media_file(tmp_path, "sheets/Café scores/Score & parts #1.PDF")
     media_file(tmp_path, "sheets/Café scores/Notes.txt")
     media_file(tmp_path, "movies/Café collection/Outside.pdf")
-    media_file(tmp_path, "music/complete/Café broken/Bad.mp3", b"not audio")
+    media_file(tmp_path, "music/Café broken/Bad.mp3", b"not audio")
 
     result = rebuild(backend)
     assert result.exit_code == 0, result.output

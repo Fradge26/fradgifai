@@ -7,7 +7,7 @@ const origin = 'http://127.0.0.1:8080';
 const album = 'Café & Friends';
 const intro = '01 Intro #%';
 const finale = '02 Finale';
-const media = '/media/music/complete/';
+const media = '/media/music/';
 const trackPath = (name) => media + [album, name + '.mp3'].map(encodeURIComponent).join('/');
 const moviModule = 'https://cdn.jsdelivr.net/npm/movi-player@0.4.1/dist/element.js';
 const trace = [];
@@ -213,7 +213,7 @@ async function checkDirectoryListings(page) {
     const header = await (await page.request.get(origin + '/static/autoindex/header.html')).text();
     const viewport = page.viewportSize();
     await page.setViewportSize({ width: 360, height: 640 });
-    for (const library of ['movies', 'tv', 'music', 'music/complete', 'sheets', 'movies/sub']) {
+    for (const library of ['movies', 'tv', 'music', 'music/Artist', 'sheets', 'movies/sub']) {
         const url = origin + '/media/' + library + '/';
         const parent = new URL('../', url).pathname;
         const row = (href, name) => `<tr>
@@ -228,7 +228,12 @@ async function checkDirectoryListings(page) {
         }), { times: 1 });
         await page.goto(url);
         assert.equal(await page.getByRole('link', { name: 'Parent Directory' }).getAttribute('href'),
-            library === 'movies/sub' ? parent : '/');
+            library.includes('/') ? parent : '/');
+        if (library.startsWith('music')) {
+            const child = await page.locator('#indexlist a').nth(1).getAttribute('href');
+            assert.equal(child, library === 'music' ? '/music/open/?path=folder' :
+                '/music/open/?path=Artist%2Ffolder');
+        }
         assert.ok(await page.locator('#indexlist').evaluate(table =>
             table.getBoundingClientRect().right <= window.innerWidth &&
             [...table.rows].slice(1).every(row => row.querySelector('a').getClientRects().length > 1)));

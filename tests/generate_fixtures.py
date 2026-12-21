@@ -58,7 +58,7 @@ def generate(root, *, folder_track_duration=0.3):
         raise RuntimeError(f"Expected FFmpeg {FFMPEG_VERSION}, found {actual}")
 
     root.mkdir()
-    music = root / "media/music/complete"
+    music = root / "media/music"
 
     folder = music / FOLDER_ALBUM
     folder.mkdir(parents=True)

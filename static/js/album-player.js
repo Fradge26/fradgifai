@@ -30,7 +30,7 @@ let volumeFocused = false;
 let zipMessage = '';
 let zipPreparing = false;
 
-const musicBaseFolder = `${window.location.origin}/media/music/complete`;
+const musicBaseFolder = `${window.location.origin}/media/music`;
 const defaultAlbumArt = '/static/album-art/default_album_art.jpg';
 
 function updatePlayPauseText(label) {
