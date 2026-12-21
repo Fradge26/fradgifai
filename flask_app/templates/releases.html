@@ -1,0 +1,41 @@
+{% extends "about.html" %}
+{% block title %}Release Notes{% endblock %}
+{% block article %}
+<h1>Release Notes</h1>
+<p>What changed in each edition of Fradgify, what we meant to change and what
+we’re still trying to put back.</p>
+
+{% for note in releases %}
+    {% set anchor = "release-" ~ note.version %}
+    {% set heading %}
+        <h2>
+            <a href="#{{ anchor }}">{{ note.version }}</a> — {{ note.title }}
+            <small>{% if note.draft %}Draft prepared {% else %}Published {% endif %}<time datetime="{{ note.day }}">{{ note.day.day }} {{ note.day.strftime('%B %Y') }}</time></small>
+        </h2>
+    {% endset %}
+    {% if loop.first %}
+        <section id="{{ anchor }}">
+            {{ heading }}
+    {% else %}
+        <details>
+            <summary>{{ heading }}</summary>
+            <div id="{{ anchor }}">
+    {% endif %}
+        {% for category, items in note.sections.items() %}
+            <h3>{{ category }}</h3>
+            <ul>
+                {% for text, label, request_id in items %}
+                    <li>{{ text }}{% if request_id %} <a href="/requests/?focus={{ request_id }}#request-{{ request_id }}">{{ label }}</a>{% endif %}</li>
+                {% endfor %}
+            </ul>
+        {% endfor %}
+    {% if loop.first %}
+        </section>
+    {% else %}
+            </div>
+        </details>
+    {% endif %}
+{% else %}
+    <p>No release notes are available yet.</p>
+{% endfor %}
+{% endblock %}

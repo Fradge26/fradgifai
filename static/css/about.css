@@ -1,0 +1,30 @@
+.content.home-content.about {
+    max-width: 70ch;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+.about a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+}
+
+.about details {
+    margin-top: 2rem;
+}
+
+.about summary {
+    cursor: pointer;
+}
+
+.about summary h2 {
+    display: inline;
+}
+
+.about h2 small {
+    display: block;
+    margin-top: 0.5rem;
+    font-size: 1rem;
+    font-weight: normal;
+}

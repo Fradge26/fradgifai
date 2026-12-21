@@ -1,0 +1,30 @@
+<h2>Submit a content request</h2>
+{% if error %}<p class="request-error" role="alert">{{ error }}</p>{% endif %}
+<form class="request-submission" method="post" action="{{ url_for('feedback.submit_content') }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <p>Requests are published immediately. Leave out personal information.</p>
+    <label class="label" for="category">Category</label>
+    <select class="input" id="category" name="category" required>
+        {% for code, label in categories.items() %}
+        <option value="{{ code }}" {% if request.form.get('category') == code %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+    </select>
+    <label class="label" id="title-label" for="title">Title (required)</label>
+    <input class="input" id="title" name="title" maxlength="120" value="{{ request.form.get('title','') }}" required>
+    <p>Other fields are optional unless marked required.</p>
+    {% for code, names in fields.items() %}
+    <fieldset data-category="{{ code }}" disabled hidden>
+        {% if code == 'tv' %}<p>Leave both numbers blank for the whole series, or enter just a season for all its episodes.</p>{% endif %}
+        {% for name in names %}
+        <label class="label" for="{{ code }}-{{ name }}">{{ providers[name] ~ ' URL' if name in providers else name.replace('_',' ')|capitalize }}{% if name == 'artist' %} (required){% endif %}</label>
+        <input class="input" id="{{ code }}-{{ name }}" name="{{ name }}" value="{{ request.form.get(name,'') }}"
+               {% if name in providers %}type="url" maxlength="500"{% elif name in ('season','episode','year') %}inputmode="numeric" maxlength="4"{% else %}maxlength="120"{% endif %}
+               {% if name == 'artist' %}required{% endif %}>
+        {% endfor %}
+    </fieldset>
+    {% endfor %}
+    <label class="label" for="notes">Notes</label>
+    <textarea class="textarea" name="notes" id="notes" maxlength="{{ description_limit }}">{{ request.form.get('notes','') }}</textarea>
+    <button class="button is-link" type="submit">Submit request</button>
+</form>
+<script src="{{ url_for('static',filename='js/content-request.js') }}" defer></script>

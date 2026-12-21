@@ -50,7 +50,7 @@ def test_homepage_latest_media_starts_collapsed_and_keeps_links(backend, tmp_pat
     folders = (
         ("movies/Older", "film.mp4", 1700000000),
         ("movies/New & recent", "film.mp4", 1700000001),
-        ("music/complete/Café #1", "track.mp3", 1700000000),
+        ("music/Café #1", "track.mp3", 1700000000),
     )
     for folder, filename, timestamp in folders:
         directory = tmp_path / "media" / folder
@@ -74,7 +74,7 @@ def test_homepage_latest_media_starts_collapsed_and_keeps_links(backend, tmp_pat
     ):
         assert f'href="{link}"' in libraries
     assert 'href="/search"' not in libraries
-    assert 'href="/media/music/complete/">Music</a>' in libraries
+    assert 'href="/media/music/">Music</a>' in libraries
     assert "/search?type=albums" not in libraries
     assert "<summary>Latest Movies</summary>" in page
     assert "<summary>Latest Music</summary>" in page
@@ -94,7 +94,7 @@ def test_homepage_latest_media_starts_collapsed_and_keeps_links(backend, tmp_pat
 
 
 def test_latest_music_ranks_nested_folders_by_directory_time(backend, tmp_path):
-    music = tmp_path / "media" / "music" / "complete"
+    music = tmp_path / "media" / "music"
     folders = [music / f"Album {index:02d}" for index in range(12)]
     folders.append(folders[0] / "Nested album")
     for index, folder in enumerate(folders):
@@ -252,7 +252,7 @@ def test_shared_navigation_omits_retired_features(backend):
     assert navbar.data.count(icon) == 1
     assert b'action="/search" hidden' in navbar.data
     assert b'href="/search"' not in navbar.data
-    assert b'href="/media/music/complete/">Music</a>' in navbar.data
+    assert b'href="/media/music/">Music</a>' in navbar.data
     assert b"/search?type=albums" not in navbar.data
     assert backend.get(icon.decode()).mimetype == "image/svg+xml"
     assert b"navbar-burger" in navbar.data
@@ -356,7 +356,7 @@ def test_browse_directory_link_is_in_player_options(backend):
     panel = page.split('<div id="player-options-panel" hidden>', 1)[1].split(
         'id="track-info"', 1
     )[0]
-    directory_url = f"/media/music/complete/{quote(path)}/"
+    directory_url = f"/media/music/{quote(path)}/"
     assert f'href="{directory_url}"' in panel
     assert page.count(f'href="{directory_url}"') == 1
     assert 'aria-label="Browse directory" data-tooltip="Browse directory"' in panel
@@ -389,7 +389,7 @@ def test_catalog_rebuild_replaces_stale_entries(backend, library):
     }
     assert "Pending" not in by_path
 
-    shutil.rmtree(library / "media/music/complete" / FOLDER_ALBUM)
+    shutil.rmtree(library / "media/music" / FOLDER_ALBUM)
     rebuild_catalog(backend)
     assert {
         entry["path"]: entry for entry in backend.get(CATALOG_URL).json["albums"]
@@ -397,7 +397,7 @@ def test_catalog_rebuild_replaces_stale_entries(backend, library):
 
 
 def test_catalog_path_round_trips_to_player(backend, library):
-    music_dir = library / "media/music/complete"
+    music_dir = library / "media/music"
     path = """Collection/Écho "live" <mix> 'take' + & # %2F"""
     shutil.copytree(music_dir / FALLBACK_ALBUM, music_dir / path)
 
@@ -408,7 +408,7 @@ def test_catalog_path_round_trips_to_player(backend, library):
 
     player = backend.get(f"/music/play/?path={query_path}")
     assert player.status_code == 200
-    directory_url = f"/media/music/complete/{quote(path)}/"
+    directory_url = f"/media/music/{quote(path)}/"
     assert f'href="{directory_url}"'.encode() in player.data
     assert b'aria-label="Browse directory"' in player.data
     assert backend.get(f"/music/album/?path={query_path}").json["musicFiles"] == [
@@ -420,12 +420,12 @@ def test_catalog_path_round_trips_to_player(backend, library):
 def test_homepage_media_directory_links(backend, page):
     response = backend.get(page)
     assert response.status_code == 200
-    for directory in ("movies", "tv", "music/complete", "sheets"):
+    for directory in ("movies", "tv", "music", "sheets"):
         assert f'href="/media/{directory}/"'.encode() in response.data
         assert f'href="/media/{directory}"'.encode() not in response.data
 
 
-def test_homepage_orders_recent_complete_albums(backend, library):
+def test_homepage_orders_recent_albums(backend, library):
     response = backend.get("/latest-media/music")
     assert response.status_code == 200
     assert [entry["href"] for entry in response.json] == [
@@ -510,7 +510,7 @@ def test_album_details_and_artwork(
 def test_album_details_prefers_first_lowercase_track_metadata(
     backend, library, monkeypatch
 ):
-    music_dir = library / "media/music/complete"
+    music_dir = library / "media/music"
     album_dir = music_dir / EMBEDDED_ALBUM
     directory_order = ["01 TONE.MP3", "Écho.mp3", "02 Tone.mp3"]
     shutil.copyfile(
@@ -547,7 +547,7 @@ def test_album_details_prefers_first_lowercase_track_metadata(
 
 @pytest.mark.parametrize("directory_name", ["00.mp3", "00.MP3"])
 def test_album_details_ignores_mp3_directories(backend, library, directory_name):
-    album_dir = library / "media/music/complete" / FALLBACK_ALBUM
+    album_dir = library / "media/music" / FALLBACK_ALBUM
     (album_dir / directory_name).mkdir()
 
     response = album_response(backend, FALLBACK_ALBUM)
@@ -557,7 +557,7 @@ def test_album_details_ignores_mp3_directories(backend, library, directory_name)
 
 
 def test_album_details_skips_malformed_case_variant_track(backend, library):
-    album_dir = library / "media/music/complete" / FALLBACK_ALBUM
+    album_dir = library / "media/music" / FALLBACK_ALBUM
     (album_dir / "00 Broken.Mp3").write_bytes(b"ID3\x04\x00\x00\x00\x00\x00\x00")
 
     response = album_response(backend, FALLBACK_ALBUM)
@@ -577,7 +577,7 @@ def test_album_details_does_not_open_tracks_outside_library(
 ):
     from flask_app.api import music
 
-    music_dir = library / "media/music/complete"
+    music_dir = library / "media/music"
     album_dir = music_dir / FALLBACK_ALBUM
     outside_track = library / "outside.mp3"
     shutil.copyfile(music_dir / EMBEDDED_ALBUM / "Écho.mp3", outside_track)
@@ -612,7 +612,7 @@ def test_missing_album_returns_not_found(backend, library):
 def test_album_details_returns_not_found_when_no_tracks_survive_filtering(
     backend, library
 ):
-    album_dir = library / "media/music/complete" / UPPERCASE_ALBUM
+    album_dir = library / "media/music" / UPPERCASE_ALBUM
     (album_dir / "01 TONE.MP3").write_bytes(b"not audio")
 
     response = album_response(backend, UPPERCASE_ALBUM)
@@ -622,7 +622,7 @@ def test_album_details_returns_not_found_when_no_tracks_survive_filtering(
 
 @pytest.mark.parametrize("extension", [".mp3", ".MP3", ".Mp3"])
 def test_catalog_selects_mp3_regardless_of_extension_case(backend, library, extension):
-    track = library / "media/music/complete" / UPPERCASE_ALBUM / "01 TONE.MP3"
+    track = library / "media/music" / UPPERCASE_ALBUM / "01 TONE.MP3"
     if track.suffix != extension:
         track.rename(track.with_suffix(extension))
 
@@ -646,7 +646,7 @@ def test_open_music_directory_uses_existing_player(backend, library, path):
 
     player = backend.get(response.location)
     assert player.status_code == 200
-    directory_url = f"/media/music/complete/{quote(path)}/"
+    directory_url = f"/media/music/{quote(path)}/"
     assert f'href="{directory_url}"'.encode() in player.data
     assert b'aria-label="Browse directory"' in player.data
     assert album_response(backend, path).json["musicFiles"]
@@ -657,11 +657,11 @@ def test_open_music_directory_falls_back_to_direct_listing(backend, library, pat
     response = backend.get("/music/open/", query_string={"path": path})
     assert response.status_code == 302
     suffix = "" if path == "." else quote(path) + "/"
-    assert response.location == f"/media/music/complete/{suffix}"
+    assert response.location == f"/media/music/{suffix}"
 
 
 def test_open_music_directory_ignores_nonplayable_entries(backend, library):
-    album = library / "media/music/complete" / "Other media"
+    album = library / "media/music" / "Other media"
     album.mkdir()
     (album / "Directory.MP3").mkdir()
     (album / "Corrupt.Mp3").write_bytes(b"ID3\x04\x00\x00\x00\x00\x00\x00")
@@ -672,7 +672,7 @@ def test_open_music_directory_ignores_nonplayable_entries(backend, library):
 
     response = backend.get("/music/open/", query_string={"path": album.name})
     assert response.status_code == 302
-    assert response.location == "/media/music/complete/Other%20media/"
+    assert response.location == "/media/music/Other%20media/"
 
 
 @pytest.mark.parametrize(
@@ -709,7 +709,7 @@ def test_album_metadata_skips_internal_track_links_and_rejects_linked_directorie
 ):
     from flask_app.api import music
 
-    root = library / "media/music/complete"
+    root = library / "media/music"
     album = root / FALLBACK_ALBUM
     (album / "00 Alias.mp3").symlink_to(album / "01 Tone.mp3")
     (root / "Alias").symlink_to(album, target_is_directory=True)
@@ -734,7 +734,7 @@ def test_album_metadata_skips_internal_track_links_and_rejects_linked_directorie
 def test_artwork_skips_linked_source_and_refuses_dangling_cache_link(backend, library):
     from hashlib import sha256
 
-    album = library / "media/music/complete" / FALLBACK_ALBUM
+    album = library / "media/music" / FALLBACK_ALBUM
     outside = library / "private.jpg"
     Image.new("RGB", (1, 1)).save(outside)
     (album / "cover.jpg").symlink_to(outside)

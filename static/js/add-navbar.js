@@ -24,8 +24,10 @@ document.addEventListener("DOMContentLoaded", () => {
             <div class="navbar-start">
                 <a class="navbar-item" href="/media/movies/">Movies</a>
                 <a class="navbar-item" href="/media/tv/">TV</a>
-                <a class="navbar-item" href="/media/music/complete/">Music</a>
+                <a class="navbar-item" href="/media/music/">Music</a>
                 <a class="navbar-item" href="/media/sheets/">Sheet Music</a>
+                <a class="navbar-item" href="/releases">Release Notes</a>
+                <a class="navbar-item" href="/about">About</a>
                 <button class="navbar-item navbar-search-toggle" type="button" aria-label="Search"
                         aria-expanded="false" aria-controls="navbar-search">
                     <img src="/static/icons/search_material_symbols_outlined_24.svg" alt="" width="24" height="24">
@@ -43,6 +45,23 @@ document.addEventListener("DOMContentLoaded", () => {
     const searchForm = navbar.querySelector('#navbar-search');
     const searchInput = searchForm.querySelector('input');
     const libraryLinks = navbar.querySelector('.navbar-start');
+    // The same navigation is used on Flask pages and static directory listings.
+    fetch('/requests/availability', { redirect: 'error' }).then(response => {
+        if (response.status !== 204) {
+            return;
+        }
+        document.getElementById("about-requests")?.removeAttribute("hidden");
+        const requestsLink = document.createElement('a');
+        requestsLink.className = 'navbar-item navbar-requests';
+        requestsLink.href = '/requests/';
+        requestsLink.textContent = 'Requests';
+        if (window.location.pathname.startsWith('/requests/')) {
+            requestsLink.setAttribute('aria-current', 'page');
+        }
+        libraryLinks.querySelector('a[href="/releases"]').before(requestsLink);
+    }).catch(() => {
+        // Keep the link hidden if feedback availability cannot be checked.
+    });
     const burger = navbar.querySelector('.navbar-burger');
     const desktop = window.matchMedia('(min-width: 1024px)');
 

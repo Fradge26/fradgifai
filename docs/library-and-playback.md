@@ -6,7 +6,7 @@ There is no database, ORM, SQL, migration system, account store or persistent pl
 
 | Data | Shape and lifecycle |
 | --- | --- |
-| Source media | Files grouped into folders below `media/`. Music indexing and playback use `media/music/complete/`. Music tracks are selected by case-insensitive `.mp3` suffix. |
+| Source media | Files grouped into folders below `media/`. Music indexing and playback use `media/music/`. Music tracks are selected by case-insensitive `.mp3` suffix. |
 | Search snapshot | A private JSON file holds separate album, movie, TV, and PDF lists. Paths use forward slashes. Global Search reads this snapshot and filters results on the server. |
 | Music Search compatibility | `/static/json/albums.json` serves `{"albums":[{"artist": "...", "album": "...", "year": 2024, "path": "..."}]}` using the snapshot's album list. Year can also be a tag string or an empty string. Before the first rebuild, the endpoint can still serve the previous catalog file. |
 | Album details | `musicFiles` is a lexically sorted array of filenames, `trackDurations` maps filenames to seconds to three decimal places, `albumArt` is a URL, and `albumInfo` carries `artist` and `album`. Details are computed on every request. |
@@ -26,7 +26,7 @@ and `page`. The navbar uses the locally served, Apache-licensed
 [Google Material Symbols Outlined Search icon](https://fonts.gstatic.com/s/i/short-term/release/materialsymbolsoutlined/search/default/24px.svg).
 The icon follows **Sheet Music** on desktop and sits beside the logo on
 narrower screens.
-The **Music** link opens the directory at `/media/music/complete/` from
+The **Music** link opens the directory at `/media/music/` from
 both the navbar and Media Libraries. Use Global Search's **Albums** filter
 to search music.
 
@@ -41,7 +41,7 @@ concurrent requests for the same category into one scan. Responses use
 store them separately from the app's cache.
 
 The Music Directory autoindex sends child-directory links through
-`/music/open/?path=…`, with `path` relative to `media/music/complete/`.
+`/music/open/?path=…`, with `path` relative to `media/music/`.
 The route checks direct tracks with the same discovery logic as album details.
 It redirects to the existing player when tracks are available and to the
 original Apache listing otherwise. Use **Browse directory** in the player's
@@ -66,7 +66,7 @@ Toggle search and the burger in both orders to check that only the most
 recently opened panel is visible. At 800 px with hover and at 1024 px,
 verify that the links appear in the navbar row.
 
-The player constructs same-origin URLs below `/media/music/complete/` using the path query parameter and encoded filenames from the album-details response. Howler uses HTML5 audio. The browser holds the current track, play/pause, progress and volume state in memory. Local next/previous wrap around the track list and local completion advances it. Downloads use the same direct media URL. Apache historically supplied the bytes and listings, so media MIME types, HTTP Range responses and URL encoding are deployment contracts to test.
+The player constructs same-origin URLs below `/media/music/` using the path query parameter and encoded filenames from the album-details response. Howler uses HTML5 audio. The browser holds the current track, play/pause, progress and volume state in memory. Local next/previous wrap around the track list and local completion advances it. Downloads use the same direct media URL. Apache historically supplied the bytes and listings, so media MIME types, HTTP Range responses and URL encoding are deployment contracts to test.
 
 In the music player, open **More options** to find **Cast to device**. The
 three-dot icon is Google's Material Symbols Outlined

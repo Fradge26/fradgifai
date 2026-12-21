@@ -1,0 +1,53 @@
+{% set owner = section == 'owner' %}
+{% set category = 'Feature' if item.category == 'feature' else categories[item.category] %}
+{% if owner %}
+    {% set visibility = 'Unpublished' if item.state == 'pending' else item.state|capitalize %}
+{% endif %}
+<details class="request-row{% if owner %} request-owner{% endif %}"
+         {% if request.args.get('focus', 0)|int == item.id %}open{% endif %}
+         {% if owner %}data-url="{{ url_for('owner_admin.update_feedback', request_id=item.id) }}"{% endif %}>
+    <summary>
+        {% if owner %}<span class="request-id">#{{ item.id }}</span>{% endif %}
+        <strong class="request-title">{{ item.title }}</strong>
+        <span class="request-category">{{ category }}</span>
+        {% if owner %}<span>{{ visibility }}</span>{% endif %}
+        <span class="request-status request-status-{{ item.status }}">{{ item.status|capitalize }}</span>
+        <span class="request-votes">{{ item.votes }} {{ 'vote' if item.votes == 1 else 'votes' }}</span>
+        <span class="request-date">{% if item.submitted_at %}{{ item.submitted_at[:10] }}{% endif %}</span>
+    </summary>
+    {# A fragment inside the disclosure also reveals it on anchor-only navigation. #}
+    <div class="request-body" id="request-{{ item.id }}" tabindex="-1">
+        {% if owner %}
+            <h2>#{{ item.id }} {{ item.title }}</h2>
+            <p>Visibility: {{ visibility }}</p>
+        {% else %}
+            <h3><a href="{{ url_for(listing, focus=item.id, _anchor='request-' ~ item.id) }}">{{ item.title }}</a></h3>
+        {% endif %}
+        {% if item.category == 'feature' %}<strong>{{ category }}</strong>{% endif %}
+        {% include 'request_details.html' %}
+        <p>Status: {{ item.status|capitalize }}</p>
+        {% if item.submitted_at %}
+            <p>Submitted <time datetime="{{ item.submitted_at }}">{{ item.submitted_at[:10] }}</time></p>
+        {% endif %}
+        {% if item.status in ('implemented', 'fulfilled') and item.completed_at %}
+            <p>Completed <time datetime="{{ item.completed_at }}">{{ item.completed_at[:10] }}</time></p>
+        {% endif %}
+        <p>{{ item.votes }} {{ 'vote' if item.votes == 1 else 'votes' }}</p>
+        {% if owner %}
+            {% include 'request_moderation.html' %}
+        {% else %}
+            {% if item.owner_response %}
+                <p class="request-text"><strong>Owner response</strong><br>{{ item.owner_response }}</p>
+            {% endif %}
+            {% if item.github_issue and item.status in ('approved', 'implemented') %}
+                <p>GitHub issue <a href="https://github.com/Fradge26/fradgifai/issues/{{ item.github_issue }}">#{{ item.github_issue }}</a></p>
+            {% endif %}
+            {% if item.status in votable_statuses %}
+                <form method="post" action="{{ url_for('feedback.vote', request_id=item.id, **options) }}">
+                    <input type="hidden" name="csrf" value="{{ csrf }}">
+                    <button class="button" type="submit" aria-label="Vote for {{ item.title }}">Vote</button>
+                </form>
+            {% endif %}
+        {% endif %}
+    </div>
+</details>

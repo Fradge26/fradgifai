@@ -9,10 +9,11 @@ def configured_path(variable, default):
 
 APP_ROOT = Path(__file__).resolve().parent.parent
 FLASK_APP_DIR = APP_ROOT / "flask_app"
+RELEASES_DIR = FLASK_APP_DIR / "releases"
 STATIC_DIR = APP_ROOT / "static"
 MEDIA_DIR = configured_path("FRADGIFAI_MEDIA_DIR", (APP_ROOT / "media").resolve())
-MUSIC_DIR_REL = Path("media") / "music" / "complete"
-MUSIC_DIR = MEDIA_DIR / "music" / "complete"
+MUSIC_DIR_REL = Path("media") / "music"
+MUSIC_DIR = MEDIA_DIR / "music"
 VIDEO_DIRECTORIES = {"movies", "tv"}
 VIDEO_EXTENSIONS = {
     ".mp4",
@@ -30,6 +31,14 @@ SEARCH_INDEX_PATH = (
     Path(
         os.environ.get("FRADGIFAI_SEARCH_INDEX_PATH")
         or APP_ROOT / ".fradgifai-state/search.json"
+    )
+    .expanduser()
+    .absolute()
+)
+FEEDBACK_DIRECTORY = (
+    Path(
+        os.environ.get("FRADGIFAI_FEEDBACK_DIRECTORY")
+        or APP_ROOT / ".fradgifai-state/feedback"
     )
     .expanduser()
     .absolute()

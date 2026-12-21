@@ -7,7 +7,7 @@ const origin = 'http://127.0.0.1:8080';
 const album = 'Café & Friends';
 const intro = '01 Intro #%';
 const finale = '02 Finale';
-const media = '/media/music/complete/';
+const media = '/media/music/';
 const trackPath = (name) => media + [album, name + '.mp3'].map(encodeURIComponent).join('/');
 const moviModule = 'https://cdn.jsdelivr.net/npm/movi-player@0.4.1/dist/element.js';
 const trace = [];
@@ -159,6 +159,86 @@ async function checkVideoSubtitles(page) {
         video.textTracks[1].mode = 'disabled';
         return [...video.textTracks].every((track) => track.mode === 'disabled');
     }), true);
+}
+
+async function checkRequestsNavigation(page) {
+    const availability = origin + '/requests/availability';
+    const requestsLink = page.locator('.fradgifai-navbar').getByRole('link', { name: 'Requests' });
+
+    step('shared Requests navigation when feedback is disabled');
+    await page.route(availability, (route) => route.fulfill({ status: 503 }));
+    await Promise.all([page.waitForResponse(availability), page.goto(origin)]);
+    assert.equal(await requestsLink.count(), 0);
+    const about = page.locator('.fradgifai-navbar').getByRole('link', { name: 'About' });
+    assert.equal(await page.locator('.navbar-start > a:last-of-type').getAttribute('href'), '/about');
+    await Promise.all([page.waitForResponse(availability), about.click()]);
+    await page.waitForURL(origin + '/about');
+    assert.equal(await page.locator('#about-requests').isHidden(), true);
+    const notes = page.locator('.fradgifai-navbar').getByRole('link', { name: 'Release Notes' });
+    await notes.click();
+    await page.waitForURL(origin + '/releases');
+    await page.getByRole('heading', { name: 'Release Notes' }).waitFor();
+    await page.unroute(availability);
+
+    step('shared Requests navigation in the static directory header');
+    await page.route(availability, (route) => route.fulfill({ status: 204 }));
+    assert.equal((await page.goto(origin + '/static/autoindex/header.html')).status(), 200);
+    await requestsLink.waitFor({ state: 'visible' });
+    assert.equal(await requestsLink.getAttribute('href'), '/requests/');
+
+    assert.equal(await page.locator('.navbar-requests + a[href="/releases"] + a[href="/about"] + .navbar-search-toggle').count(), 1);
+
+    step('open About from the narrow directory menu with the keyboard');
+    const viewport = page.viewportSize();
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.locator('.navbar-burger').press('Enter');
+    assert.equal(await page.locator('.navbar-start > a:last-of-type').getAttribute('href'), '/about');
+    await about.press('Enter');
+    await page.waitForURL(origin + '/about');
+    await page.locator('#about-requests').waitFor({ state: 'visible' });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    step('open Release Notes from the narrow menu with the keyboard');
+    await page.locator('.navbar-burger').press('Enter');
+    await notes.press('Enter');
+    await page.waitForURL(origin + '/releases');
+    await page.locator('article section h2 a').press('Enter');
+    assert.ok(new URL(page.url()).hash.startsWith('#release-'));
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    await page.setViewportSize(viewport);
+    await page.unroute(availability);
+}
+
+async function checkDirectoryListings(page) {
+    step('library parent links and narrow directory listings');
+    const header = await (await page.request.get(origin + '/static/autoindex/header.html')).text();
+    const viewport = page.viewportSize();
+    await page.setViewportSize({ width: 360, height: 640 });
+    for (const library of ['movies', 'tv', 'music', 'music/Artist', 'sheets', 'movies/sub']) {
+        const url = origin + '/media/' + library + '/';
+        const parent = new URL('../', url).pathname;
+        const row = (href, name) => `<tr>
+            <td class="indexcolname"><a href="${href}">${name}</a></td>
+            <td class="indexcollastmod">2026-01-01 12:00</td><td class="indexcolsize">12M</td>
+        </tr>`;
+        await page.route(url, route => route.fulfill({
+            contentType: 'text/html',
+            body: header + '<table id="indexlist">' + row(parent, 'Parent Directory') +
+                row('folder/', 'a'.repeat(180) + '/') + row('file.txt', 'b'.repeat(180) + '.txt') +
+                '</table></body></html>',
+        }), { times: 1 });
+        await page.goto(url);
+        assert.equal(await page.getByRole('link', { name: 'Parent Directory' }).getAttribute('href'),
+            library.includes('/') ? parent : '/');
+        if (library.startsWith('music')) {
+            const child = await page.locator('#indexlist a').nth(1).getAttribute('href');
+            assert.equal(child, library === 'music' ? '/music/open/?path=folder' :
+                '/music/open/?path=Artist%2Ffolder');
+        }
+        assert.ok(await page.locator('#indexlist').evaluate(table =>
+            table.getBoundingClientRect().right <= window.innerWidth &&
+            [...table.rows].slice(1).every(row => row.querySelector('a').getClientRects().length > 1)));
+    }
+    await page.setViewportSize(viewport);
 }
 
 async function check() {
@@ -317,6 +397,9 @@ async function check() {
     assert.equal(download.suggestedFilename(), intro + '.mp3');
     assert.deepEqual(await readFile(await download.path()), bytes);
     await checkVideoSubtitles(page);
+    await checkRequestsNavigation(page);
+    await require('./request-rows.cjs')(browser, origin, step);
+    await checkDirectoryListings(page);
     step('no unexpected external requests');
     assert.equal(blockedOther, 0);
     step('no uncaught JavaScript exceptions');

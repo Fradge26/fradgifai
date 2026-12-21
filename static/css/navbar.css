@@ -14,6 +14,10 @@
         align-items: stretch;
     }
 
+    .fradgifai-navbar .navbar-start {
+        flex-wrap: wrap;
+    }
+
     .fradgifai-navbar .navbar-burger {
         display: none;
     }
@@ -74,5 +78,20 @@
     .fradgifai-navbar .navbar-search:not([hidden]) {
         width: 16rem;
         padding-block: 0;
+    }
+}
+
+.fradgifai-navbar .navbar-requests[aria-current="page"] {
+    font-weight: bold;
+}
+
+.fradgifai-navbar .navbar-requests:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+}
+
+@media (width >= 1024px) {
+    .fradgifai-navbar .navbar-start {
+        flex-wrap: wrap;
     }
 }
