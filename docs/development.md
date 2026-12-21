@@ -39,7 +39,16 @@ The Ruff commands cover the full checkout. At the issue #1 baseline, `develop` r
 
 ### Isolated sessions
 
-Start `uv run --locked python -m flask_app.dev_session` in each of two terminals. Each process prints its scratch directory and an OS-assigned loopback port. Put synthetic media under the printed directory's `media/`. For example, place synthetic MP3s under `media/music/complete/Example Album/`. In the rebuild command's terminal, set `FRADGIFAI_MEDIA_DIR` to the printed session's `media/` and `FRADGIFAI_SEARCH_INDEX_PATH` to its `catalog/search.json`. Run the command below, then open `/search` on the session's address.
+Start `uv run --locked python -m flask_app.dev_session` in each of two terminals. Each process prints its scratch directory and an OS-assigned loopback port. Put synthetic media under the printed directory's `media/`. For example, place synthetic MP3s under `media/music/Example Album/`. In the rebuild command's terminal, set `FRADGIFAI_MEDIA_DIR` to the printed session's `media/` and `FRADGIFAI_SEARCH_INDEX_PATH` to its `catalog/search.json`. Run the command below, then open `/search` on the session's address.
+
+### Music root migration
+
+Mount only the sorted library read-only at `$FRADGIFAI_MEDIA_DIR/music`.
+Keep downloads and staging directories outside the served tree. Update the
+protected Apache alias and deployment checks together with the application.
+Rebuild search after switching roots. Album paths stay relative to the library.
+Old direct URLs under `/media/music/complete/` need updating. To roll back,
+restore the old mount, alias, checks and application together and rebuild search.
 
 ### Global Search rebuild
 
@@ -80,7 +89,7 @@ Paths are read when the app imports. Use absolute overrides for direct Flask or 
 
 | Variable | Default | Browser contract |
 | --- | --- | --- |
-| `FRADGIFAI_MEDIA_DIR` | `media/` | Homepage links retain the `media/` prefix. Music stays under `music/complete/` within the root. Configure the HTTP media server for the same media root. |
+| `FRADGIFAI_MEDIA_DIR` | `media/` | Homepage links retain the `media/` prefix. Music stays under `music/` within the root. Configure the HTTP media server for the same media root. |
 | `FRADGIFAI_SEARCH_INDEX_PATH` | `.fradgifai-state/search.json` | Private snapshot used by `/search` and the Music Search JSON endpoint. |
 | `FRADGIFAI_CATALOG_PATH` | `static/json/albums.json` | Read-only fallback for `/static/json/albums.json` until the first successful Global Search rebuild. |
 | `FRADGIFAI_ART_DIR` | `static/album-art/` | Flask serves generated JPEGs at `/static/album-art/<name>.jpg`. The bundled default artwork keeps its existing URL. |
@@ -169,7 +178,7 @@ rules and read-only media mounts in place.
 Deployment runs `apache2ctl configtest`. The current CT 219 configuration
 passed this check and the music mount was confirmed read-only. After an
 automated deployment, verify that all four mounts are read-only and open
-`/media/music/complete/`, `/media/movies/`, `/media/tv/` and `/media/sheets/`
+`/media/music/`, `/media/movies/`, `/media/tv/` and `/media/sheets/`
 with development access. Check a nested listing in each. At desktop and mobile
 widths, check
 that rows are compact, columns stay aligned, and long listings can scroll

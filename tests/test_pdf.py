@@ -1,7 +1,7 @@
 import pytest
 
 
-@pytest.mark.parametrize("directory", ["", "sheets/Book 1/", "music/complete/"])
+@pytest.mark.parametrize("directory", ["", "sheets/Book 1/", "music/"])
 @pytest.mark.parametrize("extension", ["pdf", "PdF"])
 def test_pdf_viewer_passes_encoded_media_url_to_inline_viewer(
     backend, tmp_path, directory, extension

@@ -1,7 +1,7 @@
 (() => {
-    const musicRoot = "/media/music/complete/";
+    const musicRoot = "/media/music/";
     const currentPath = window.location.pathname;
-    if (currentPath !== "/media/music/" && !currentPath.startsWith(musicRoot)) {
+    if (!currentPath.startsWith(musicRoot)) {
         return;
     }
 
@@ -16,14 +16,13 @@
 
         let path;
         try {
-            path = url.pathname === musicRoot ? "." :
-                directory.slice(musicRoot.length).split("/").map(segment => {
-                    const name = decodeURIComponent(segment);
-                    if (/[/\\\x00-\x1f\x7f]/.test(name)) {
-                        throw new URIError("Invalid directory name");
-                    }
-                    return name;
-                }).join("/");
+            path = directory.slice(musicRoot.length).split("/").map(segment => {
+                const name = decodeURIComponent(segment);
+                if (/[/\\\x00-\x1f\x7f]/.test(name)) {
+                    throw new URIError("Invalid directory name");
+                }
+                return name;
+            }).join("/");
         } catch {
             continue;
         }

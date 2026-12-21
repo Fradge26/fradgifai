@@ -24,7 +24,7 @@ document.addEventListener("DOMContentLoaded", () => {
             <div class="navbar-start">
                 <a class="navbar-item" href="/media/movies/">Movies</a>
                 <a class="navbar-item" href="/media/tv/">TV</a>
-                <a class="navbar-item" href="/media/music/complete/">Music</a>
+                <a class="navbar-item" href="/media/music/">Music</a>
                 <a class="navbar-item" href="/media/sheets/">Sheet Music</a>
                 <a class="navbar-item" href="/releases">Release Notes</a>
                 <a class="navbar-item" href="/about">About</a>

@@ -306,7 +306,7 @@ with app.test_client() as client:
 
 def test_homepage_excludes_downloading_tree_under_custom_media_root(tmp_path):
     media = tmp_path / "library"
-    for folder in ("complete/Ready album", "downloading/Pending album/nested"):
+    for folder in ("Ready album", "downloading/Pending album/nested"):
         album = media / "music" / folder
         album.mkdir(parents=True)
         (album / "fixture.mp3").touch()
@@ -376,8 +376,8 @@ def test_two_sessions_keep_state_and_public_urls_separate(tmp_path, generated_li
             assert second_url.startswith("http://127.0.0.1:")
 
             album_name = "Test album & café"
-            album = first_root / "media/music/complete" / album_name
-            source_album = generated_library / "media/music/complete" / FOLDER_ALBUM
+            album = first_root / "media/music" / album_name
+            source_album = generated_library / "media/music" / FOLDER_ALBUM
             shutil.copytree(source_album, album)
             movie = first_root / "media/movies/Test movie"
             movie.mkdir(parents=True)
